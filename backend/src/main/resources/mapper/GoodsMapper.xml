@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.mapper.GoodsMapper">
+    <resultMap id="BaseResultMap" type="com.campus.entity.Goods">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="title" property="title"/>
+        <result column="description" property="description"/>
+        <result column="images" property="images"/>
+        <result column="price" property="price"/>
+        <result column="original_price" property="originalPrice"/>
+        <result column="item_condition" property="itemCondition"/>
+        <result column="location" property="location"/>
+        <result column="contact" property="contact"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="like_count" property="likeCount"/>
+        <result column="collect_count" property="collectCount"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="category_name" property="categoryName"/>
+        <result column="username" property="username"/>
+        <result column="user_avatar" property="userAvatar"/>
+        <result column="nickname" property="nickname"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        g.id, g.user_id, g.category_id, g.title, g.description, g.images, g.price, g.original_price, 
+        g.item_condition, g.location, g.contact, g.view_count, g.like_count, g.collect_count, 
+        g.status, g.create_time, g.update_time, c.name AS category_name, u.username, 
+        u.avatar AS user_avatar, u.nickname
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM goods g
+        LEFT JOIN category c ON g.category_id = c.id
+        LEFT JOIN sys_user u ON g.user_id = u.id
+        WHERE g.id = #{id}
+    </select>
+
+    <select id="findList" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM goods g
+        LEFT JOIN category c ON g.category_id = c.id
+        LEFT JOIN sys_user u ON g.user_id = u.id
+        WHERE 1=1
+        <if test="categoryId != null">
+            AND g.category_id = #{categoryId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (g.title LIKE CONCAT('%', #{keyword}, '%') OR g.description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null">
+            AND g.status = #{status}
+        </if>
+        ORDER BY g.id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countList" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM goods g
+        WHERE 1=1
+        <if test="categoryId != null">
+            AND g.category_id = #{categoryId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (g.title LIKE CONCAT('%', #{keyword}, '%') OR g.description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null">
+            AND g.status = #{status}
+        </if>
+    </select>
+
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM goods g
+        LEFT JOIN category c ON g.category_id = c.id
+        LEFT JOIN sys_user u ON g.user_id = u.id
+        WHERE g.user_id = #{userId}
+        ORDER BY g.id DESC
+    </select>
+
+    <insert id="insert" parameterType="com.campus.entity.Goods">
+        INSERT INTO goods (
+            user_id, category_id, title, description, images, price, original_price, 
+            item_condition, location, contact, view_count, like_count, collect_count, 
+            status, create_time, update_time
+        ) VALUES (
+            #{userId}, #{categoryId}, #{title}, #{description}, #{images}, #{price}, #{originalPrice}, 
+            #{itemCondition}, #{location}, #{contact}, #{viewCount}, #{likeCount}, #{collectCount}, 
+            #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <update id="update" parameterType="com.campus.entity.Goods">
+        UPDATE goods
+        SET
+            category_id = #{categoryId},
+            title = #{title},
+            description = #{description},
+            images = #{images},
+            price = #{price},
+            original_price = #{originalPrice},
+            item_condition = #{itemCondition},
+            location = #{location},
+            contact = #{contact},
+            status = #{status},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="incrementViewCount">
+        UPDATE goods SET view_count = view_count + 1 WHERE id = #{id}
+    </update>
+
+    <update id="incrementLikeCount">
+        UPDATE goods SET like_count = like_count + 1 WHERE id = #{id}
+    </update>
+
+    <update id="decrementLikeCount">
+        UPDATE goods SET like_count = like_count - 1 WHERE id = #{id}
+    </update>
+
+    <update id="incrementCollectCount">
+        UPDATE goods SET collect_count = collect_count + 1 WHERE id = #{id}
+    </update>
+
+    <update id="decrementCollectCount">
+        UPDATE goods SET collect_count = collect_count - 1 WHERE id = #{id}
+    </update>
+
+    <select id="countByStatus" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM goods WHERE status = #{status}
+    </select>
+
+    <update id="updateImages">
+        UPDATE goods SET images = #{images} WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM goods WHERE id = #{id}
+    </delete>
+</mapper>

@@ -1,0 +1,39 @@
+# === IDE ===
+.idea/
+.vscode/
+*.iml
+
+# === Maven ===
+target/
+*.class
+*.jar
+!maven-wrapper.jar
+
+# === Node ===
+node_modules/
+dist/
+dist.zip
+.vite/
+
+# === Uploads ===
+uploads/
+
+# === Database ===
+*.mv.db
+*.trace.db
+
+# === OS ===
+.DS_Store
+Thumbs.db
+*.tmp
+
+# === Logs ===
+*.log
+logs/
+
+# === Test/debug files ===
+test.pdf
+downloaded_test.pdf
+test-api.ps1
+CheckPostData.class
+maven-wrapper.jar

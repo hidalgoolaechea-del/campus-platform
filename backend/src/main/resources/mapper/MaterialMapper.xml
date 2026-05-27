@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.mapper.MaterialMapper">
+    <resultMap id="BaseResultMap" type="com.campus.entity.Material">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="title" property="title"/>
+        <result column="description" property="description"/>
+        <result column="filename" property="filename"/>
+        <result column="file_url" property="fileUrl"/>
+        <result column="file_type" property="fileType"/>
+        <result column="file_size" property="fileSize"/>
+        <result column="cover_image" property="coverImage"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="download_count" property="downloadCount"/>
+        <result column="like_count" property="likeCount"/>
+        <result column="collect_count" property="collectCount"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="username" property="username"/>
+        <result column="nickname" property="nickname"/>
+        <result column="avatar" property="userAvatar"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        m.id, m.user_id, m.category_id, m.title, m.description, m.filename, m.file_url, m.file_type, 
+        m.cover_image,
+        m.file_size, m.view_count, m.download_count, m.like_count, m.collect_count, 
+        m.status, m.create_time, m.update_time, u.username, u.nickname, u.avatar
+    </sql>
+
+    <select id="findList" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM material m
+        LEFT JOIN sys_user u ON m.user_id = u.id
+        WHERE 1=1
+        <if test="categoryId != null">
+            AND m.category_id = #{categoryId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND m.title LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="fileType != null and fileType != ''">
+            AND m.file_type = #{fileType}
+        </if>
+        ORDER BY m.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countList" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM material m
+        WHERE 1=1
+        <if test="categoryId != null">
+            AND m.category_id = #{categoryId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND m.title LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="fileType != null and fileType != ''">
+            AND m.file_type = #{fileType}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="com.campus.entity.Material" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO material (
+            user_id, category_id, title, description, filename, file_url, file_type, 
+            file_size, cover_image, view_count, download_count, like_count, collect_count, 
+            status, create_time, update_time
+        ) VALUES (
+            #{userId}, #{categoryId}, #{title}, #{description}, #{filename}, #{fileUrl}, #{fileType}, 
+            #{fileSize}, #{coverImage}, #{viewCount}, #{downloadCount}, #{likeCount}, #{collectCount}, 
+            #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM material m
+        LEFT JOIN sys_user u ON m.user_id = u.id
+        WHERE m.id = #{id}
+    </select>
+</mapper>
