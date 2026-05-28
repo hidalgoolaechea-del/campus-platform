@@ -16,6 +16,8 @@
             <router-link to="/goods" class="nav-item" exact-active-class="active">二手市场</router-link>
             <router-link to="/material" class="nav-item" exact-active-class="active">学习资料</router-link>
             <router-link to="/study" class="nav-item" exact-active-class="active">学习中心</router-link>
+            <router-link to="/schedule" class="nav-item" exact-active-class="active">课表管理</router-link>
+            <router-link to="/activities" class="nav-item" exact-active-class="active">校园活动</router-link>
             <router-link to="/ai/career-evaluate" class="nav-item" exact-active-class="active">生涯规划</router-link>
           </nav>
 
@@ -82,6 +84,8 @@
         <router-link to="/goods" class="mobile-nav-item" @click="mobileNavVisible = false">二手市场</router-link>
         <router-link to="/material" class="mobile-nav-item" @click="mobileNavVisible = false">学习资料</router-link>
         <router-link to="/study" class="mobile-nav-item" @click="mobileNavVisible = false">学习中心</router-link>
+        <router-link to="/schedule" class="mobile-nav-item" @click="mobileNavVisible = false">课表管理</router-link>
+        <router-link to="/activities" class="mobile-nav-item" @click="mobileNavVisible = false">校园活动</router-link>
         <router-link to="/ai/career-evaluate" class="mobile-nav-item" @click="mobileNavVisible = false">生涯规划</router-link>
       </div>
     </el-drawer>
@@ -184,18 +188,31 @@ onUnmounted(() => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
 }
 
 .header {
   background: var(--bg-elevated);
   backdrop-filter: blur(16px) saturate(130%);
-  border-bottom: 1px solid var(--border-soft);
-  box-shadow: var(--shadow-sm);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
   padding: 0;
   height: 64px;
   position: sticky;
   top: 0;
   z-index: 1000;
+  -webkit-font-smoothing: antialiased;
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border-soft), transparent);
+  }
 
   .header-content {
     max-width: 1200px;
@@ -233,7 +250,8 @@ onUnmounted(() => {
   .brand-name {
     font-size: 24px;
     font-weight: 800;
-    background: linear-gradient(135deg, #4f7cff 0%, #6f5bff 45%, #9b5cff 100%);
+    background: linear-gradient(135deg, #4f7cff, #6f5bff, #9b5cff, #6f5bff, #4f7cff);
+    background-size: 300% 300%;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -241,7 +259,19 @@ onUnmounted(() => {
     line-height: 1;
     letter-spacing: 1px;
     white-space: nowrap;
-    text-shadow: 0 6px 18px rgba(111, 91, 255, 0.22);
+    text-shadow: 0 6px 26px rgba(111, 91, 255, 0.28);
+    animation: brandShimmer 4s ease-in-out infinite;
+    transition: text-shadow var(--transition-base);
+  }
+
+  &:hover .brand-name {
+    text-shadow: 0 6px 40px rgba(111, 91, 255, 0.45), 0 0 70px rgba(111, 91, 255, 0.16);
+    animation-duration: 2s;
+  }
+
+  @keyframes brandShimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
   }
 }
 
@@ -252,6 +282,7 @@ onUnmounted(() => {
   gap: 32px;
 
   .nav-item {
+    position: relative;
     color: var(--text-secondary);
     text-decoration: none;
     font-size: 15px;
@@ -264,6 +295,18 @@ onUnmounted(() => {
     &.active {
       color: var(--primary-color);
       font-weight: 600;
+
+      &::after {
+        content: '';
+        position: absolute;
+        bottom: -6px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 20px;
+        height: 3px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+      }
     }
   }
 }
@@ -303,14 +346,27 @@ onUnmounted(() => {
   flex: 1;
   background: transparent;
   padding: 20px;
+  position: relative;
+  z-index: 1;
 }
 
 .footer {
+  position: relative;
   background: var(--bg-elevated);
   color: var(--text-muted);
-  border-top: 1px solid var(--border-soft);
   padding: 24px 0;
   text-align: center;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--primary-color) 20%, var(--secondary-color) 50%, rgba(195, 167, 122, 0.5) 80%, transparent 100%);
+    opacity: 0.5;
+  }
 
   .footer-content {
     max-width: 1200px;
@@ -341,13 +397,18 @@ onUnmounted(() => {
     align-items: center;
     border-radius: 12px;
     text-decoration: none;
-    color: #374151;
+    color: var(--text-secondary);
     padding: 0 12px;
-    transition: all 0.25s ease;
+    transition: all var(--transition-base);
+
+    &:hover {
+      color: var(--primary-color);
+      background: rgba(108, 130, 216, 0.06);
+    }
 
     &.router-link-active {
       color: var(--primary-color);
-      background: rgba(99, 102, 241, 0.12);
+      background: linear-gradient(135deg, rgba(108, 130, 216, 0.14), rgba(105, 165, 167, 0.08));
       font-weight: 600;
     }
   }

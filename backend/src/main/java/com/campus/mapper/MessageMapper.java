@@ -44,4 +44,7 @@ public interface MessageMapper {
 
     @Delete("DELETE FROM message WHERE sender_id = #{userId} OR receiver_id = #{userId}")
     int clearAllByUser(@Param("userId") Long userId);
+
+    @Delete("DELETE FROM message WHERE sender_id = #{userId} OR receiver_id = #{userId}")
+    int deleteByUserId(@Param("userId") Long userId);
 }

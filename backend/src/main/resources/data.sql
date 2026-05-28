@@ -59,3 +59,38 @@ INSERT INTO goods (user_id, category_id, title, description, price, original_pri
 (3, 3, '宿舍收纳神器', '全新的宿舍收纳箱，四个一套，便宜出', 50, 80, '全新', '宿舍楼下', '13800138003', 100, 40, 20, 1),
 (4, 4, '篮球鞋转让', '42码耐克篮球鞋，只穿过几次，几乎全新', 300, 599, '几乎全新', '体育馆门口', '13800138004', 200, 55, 25, 1),
 (5, 5, '吉他转让', '雅马哈F310吉他，使用一年，保养良好', 600, 899, '九成新', '艺术楼门口', '13800138005', 120, 35, 16, 1);
+
+-- 插入课表数据
+INSERT INTO schedule_course (user_id, course_name, teacher, classroom, day_of_week, start_time, end_time, start_week, end_week, week_pattern, color, remarks) VALUES
+(1, '高等数学', '王教授', '教学楼A301', 1, '08:00', '09:35', 1, 16, 'all', '#4f7cff', '带课本和习题册'),
+(1, '大学英语', '李老师', '教学楼B202', 2, '10:00', '11:35', 1, 16, 'odd', '#6f5bff', '单周上课'),
+(1, '数据结构', '张教授', '实验楼C101', 3, '14:00', '15:35', 1, 16, 'all', '#2f9bc3', '上机实验'),
+(1, '线性代数', '赵老师', '教学楼A305', 4, '08:00', '09:35', 1, 16, 'even', '#c3a77a', '双周上课'),
+(1, '体育课', '陈教练', '体育馆', 5, '10:00', '11:35', 1, 16, 'all', '#4f9f7f', '穿运动服'),
+(2, '计算机网络', '刘教授', '实验楼B405', 1, '14:00', '15:35', 1, 16, 'all', '#d87586', ''),
+(2, '操作系统', '孙教授', '教学楼A201', 3, '10:00', '11:35', 1, 16, 'odd', '#7488a2', '单周');
+
+-- 插入活动数据
+INSERT INTO campus_activity (user_id, title, description, cover_image, location, start_time, end_time, signup_deadline, max_participants, current_participants, type, category, contact, status, view_count) VALUES
+(1, '2026校园编程马拉松', '24小时编程挑战赛，组队参赛，题目现场公布，欢迎各专业同学参加！', '', '图书馆学术报告厅', DATEADD('DAY', 5, CURRENT_TIMESTAMP), DATEADD('DAY', 6, CURRENT_TIMESTAMP), DATEADD('DAY', 4, CURRENT_TIMESTAMP), 100, 35, 'activity', '学术', 'zhangsan@campus.edu', 'upcoming', 150),
+(2, '春季摄影大赛', '主题：校园之美。用镜头记录校园的精彩瞬间，优秀作品将展出。', '', '线上投稿', DATEADD('DAY', 10, CURRENT_TIMESTAMP), DATEADD('DAY', 20, CURRENT_TIMESTAMP), DATEADD('DAY', 9, CURRENT_TIMESTAMP), 0, 28, 'activity', '文体', 'lisi@campus.edu', 'upcoming', 200),
+(3, '志愿者协会招新', '志愿者协会面向全校招收新成员，服务社区、支教山区、环保行动。', '', '学生活动中心一楼', DATEADD('DAY', -1, CURRENT_TIMESTAMP), DATEADD('DAY', 3, CURRENT_TIMESTAMP), DATEADD('DAY', -2, CURRENT_TIMESTAMP), 50, 18, 'club', '志愿', 'wangwu@campus.edu', 'ongoing', 120),
+(4, 'AI技术交流会', '邀请企业AI工程师分享最新技术趋势和实践经验。', '', '教学楼B101', DATEADD('DAY', 14, CURRENT_TIMESTAMP), DATEADD('DAY', 14, CURRENT_TIMESTAMP), DATEADD('DAY', 13, CURRENT_TIMESTAMP), 200, 56, 'activity', '学术', 'zhangsan@campus.edu', 'upcoming', 300),
+(5, '校园歌手大赛', '一年一度的校园歌手大赛，海选报名中！', '', '大礼堂', DATEADD('DAY', -7, CURRENT_TIMESTAMP), DATEADD('DAY', -5, CURRENT_TIMESTAMP), DATEADD('DAY', -8, CURRENT_TIMESTAMP), 30, 25, 'activity', '文体', 'sunqi@campus.edu', 'ended', 500);
+
+-- 报名记录
+INSERT INTO activity_signup (activity_id, user_id, real_name, class_name, student_id, status) VALUES
+(1, 2, '李四', '新闻2202班', '2022020202', 'joined'),
+(1, 3, '王五', '社工2101班', '2021010303', 'joined'),
+(1, 4, '赵六', '计算机2203班', '2022030505', 'joined'),
+(2, 1, '张三', '计算机2201班', '2022010101', 'joined'),
+(2, 3, '王五', '社工2101班', '2021010303', 'joined'),
+(3, 1, '张三', '计算机2201班', '2022010101', 'joined'),
+(3, 2, '李四', '新闻2202班', '2022020202', 'joined'),
+(3, 5, '孙七', '音乐2102班', '2021020404', 'joined'),
+(4, 2, '李四', '新闻2202班', '2022020202', 'joined'),
+(4, 3, '王五', '社工2101班', '2021010303', 'joined'),
+(4, 5, '孙七', '音乐2102班', '2021020404', 'joined'),
+(5, 1, '张三', '计算机2201班', '2022010101', 'joined'),
+(5, 2, '李四', '新闻2202班', '2022020202', 'joined'),
+(5, 3, '王五', '社工2101班', '2021010303', 'joined');

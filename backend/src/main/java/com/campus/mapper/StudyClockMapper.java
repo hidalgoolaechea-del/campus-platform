@@ -21,4 +21,7 @@ public interface StudyClockMapper {
     
     @Delete("DELETE FROM study_clock WHERE user_id = #{userId} AND DATE(clock_time) = DATE(#{date})")
     void deleteByUserAndDate(@Param("userId") Long userId, @Param("date") String date);
+
+    @Delete("DELETE FROM study_clock WHERE user_id = #{userId}")
+    int deleteByUserId(@Param("userId") Long userId);
 }

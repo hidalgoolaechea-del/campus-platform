@@ -4,6 +4,7 @@ import com.campus.entity.Material;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface MaterialMapper {
@@ -82,4 +83,19 @@ public interface MaterialMapper {
 
     @Update("ALTER TABLE material ADD COLUMN IF NOT EXISTS cover_image VARCHAR(500)")
     void ensureCoverImageColumn();
+
+    @Delete("DELETE FROM material WHERE user_id = #{userId}")
+    int deleteByUserId(@Param("userId") Long userId);
+
+    @Select("SELECT ml.user_id AS userId, ml.material_id AS targetId, ml.create_time AS createTime, " +
+            "u.nickname, u.avatar AS userAvatar, m.title AS targetTitle " +
+            "FROM material_like ml JOIN material m ON ml.material_id = m.id " +
+            "JOIN sys_user u ON ml.user_id = u.id " +
+            "WHERE m.user_id = #{userId} AND ml.user_id != #{userId} " +
+            "ORDER BY ml.create_time DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Map<String, Object>> findLikesOnMyMaterials(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM material_like ml JOIN material m ON ml.material_id = m.id " +
+            "WHERE m.user_id = #{userId} AND ml.user_id != #{userId}")
+    Integer countLikesOnMyMaterials(@Param("userId") Long userId);
 }

@@ -65,6 +65,8 @@ request.interceptors.response.use(
       window.location.href = '/login'
     } else if (error.response?.status === 403) {
       ElMessage.error('无权限访问')
+    } else if (error.response?.status === 404) {
+      ElMessage.error('接口不存在，请确认后端已重启并更新到最新版本')
     } else if (error.code === 'ECONNABORTED') {
       ElMessage.error('请求超时，请稍后重试')
     } else {

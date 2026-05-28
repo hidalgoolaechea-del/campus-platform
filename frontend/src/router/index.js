@@ -84,6 +84,30 @@ const routes = [
         meta: { title: '资料详情', module: '学习资料', modulePath: '/material' }
       },
       {
+        path: 'schedule',
+        name: 'Schedule',
+        component: () => import('@/views/schedule/Schedule.vue'),
+        meta: { title: '课表管理', module: '课表管理', modulePath: '/schedule', requiresAuth: true }
+      },
+      {
+        path: 'activities',
+        name: 'ActivityList',
+        component: () => import('@/views/activity/ActivityList.vue'),
+        meta: { title: '校园活动', module: '校园活动', modulePath: '/activities' }
+      },
+      {
+        path: 'activities/detail/:id',
+        name: 'ActivityDetail',
+        component: () => import('@/views/activity/ActivityDetail.vue'),
+        meta: { title: '活动详情', module: '校园活动', modulePath: '/activities' }
+      },
+      {
+        path: 'activities/create',
+        name: 'ActivityCreate',
+        component: () => import('@/views/activity/ActivityCreate.vue'),
+        meta: { title: '发起活动', module: '校园活动', modulePath: '/activities', requiresAuth: true }
+      },
+      {
         path: 'ai/career-evaluate',
         name: 'CareerEvaluate',
         component: () => import('@/views/ai/CareerEvaluate.vue'),

@@ -208,10 +208,8 @@ const handleLogin = async () => {
     if (result.success) {
       if (rememberMe.value) {
         localStorage.setItem('savedUsername', form.phone)
-        localStorage.setItem('savedPassword', form.password)
       } else {
         localStorage.removeItem('savedUsername')
-        localStorage.removeItem('savedPassword')
       }
 
       ElMessage.success('登录成功')

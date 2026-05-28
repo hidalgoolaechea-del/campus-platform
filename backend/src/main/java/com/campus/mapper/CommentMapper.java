@@ -4,6 +4,7 @@ import com.campus.entity.Comment;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface CommentMapper {
@@ -97,4 +98,46 @@ public interface CommentMapper {
 
     @Update("UPDATE comment SET like_count = CASE WHEN like_count > 0 THEN like_count - 1 ELSE 0 END WHERE id = #{id}")
     void decrementLikeCount(@Param("id") Long id);
+
+    @Select("SELECT id FROM comment WHERE user_id = #{userId}")
+    List<Long> findIdsByUserId(@Param("userId") Long userId);
+
+    @Delete("DELETE FROM comment WHERE user_id = #{userId}")
+    void deleteByUserId(@Param("userId") Long userId);
+
+    @Select("SELECT c.id, c.user_id AS userId, c.content, c.target_id AS targetId, c.create_time AS createTime, " +
+            "u.nickname, u.avatar AS userAvatar, p.title AS targetTitle " +
+            "FROM comment c JOIN post p ON c.target_id = p.id " +
+            "JOIN sys_user u ON c.user_id = u.id " +
+            "WHERE p.user_id = #{userId} AND c.user_id != #{userId} AND c.target_type = 'post' AND c.status = 1 " +
+            "ORDER BY c.create_time DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Map<String, Object>> findCommentsOnMyPosts(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT c.id, c.user_id AS userId, c.content, c.target_id AS targetId, c.create_time AS createTime, " +
+            "u.nickname, u.avatar AS userAvatar, g.title AS targetTitle " +
+            "FROM comment c JOIN goods g ON c.target_id = g.id " +
+            "JOIN sys_user u ON c.user_id = u.id " +
+            "WHERE g.user_id = #{userId} AND c.user_id != #{userId} AND c.target_type = 'goods' AND c.status = 1 " +
+            "ORDER BY c.create_time DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Map<String, Object>> findCommentsOnMyGoods(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT c.id, c.user_id AS userId, c.content, c.target_id AS targetId, c.create_time AS createTime, " +
+            "u.nickname, u.avatar AS userAvatar, m.title AS targetTitle " +
+            "FROM comment c JOIN material m ON c.target_id = m.id " +
+            "JOIN sys_user u ON c.user_id = u.id " +
+            "WHERE m.user_id = #{userId} AND c.user_id != #{userId} AND c.target_type = 'material' AND c.status = 1 " +
+            "ORDER BY c.create_time DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Map<String, Object>> findCommentsOnMyMaterials(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM comment c JOIN post p ON c.target_id = p.id " +
+            "WHERE p.user_id = #{userId} AND c.user_id != #{userId} AND c.target_type = 'post' AND c.status = 1")
+    Integer countCommentsOnMyPosts(@Param("userId") Long userId);
+
+    @Select("SELECT COUNT(*) FROM comment c JOIN goods g ON c.target_id = g.id " +
+            "WHERE g.user_id = #{userId} AND c.user_id != #{userId} AND c.target_type = 'goods' AND c.status = 1")
+    Integer countCommentsOnMyGoods(@Param("userId") Long userId);
+
+    @Select("SELECT COUNT(*) FROM comment c JOIN material m ON c.target_id = m.id " +
+            "WHERE m.user_id = #{userId} AND c.user_id != #{userId} AND c.target_type = 'material' AND c.status = 1")
+    Integer countCommentsOnMyMaterials(@Param("userId") Long userId);
 }

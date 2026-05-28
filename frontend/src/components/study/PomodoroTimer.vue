@@ -1,15 +1,15 @@
 <template>
   <div class="pomodoro-container">
-    <el-row :gutter="20">
-      <!-- 左侧：任务列表 -->
-      <el-col :span="8">
+    <div class="pomodoro-layout">
+      <!-- 任务列表 -->
+      <section class="pomodoro-panel task-panel">
         <el-card shadow="hover" class="task-list-card">
           <template #header>
             <div class="card-header">
-              <span>学习任务</span>
-              <el-button type="primary" size="small" @click="showAddTask = true">
+              <span class="card-title">学习任务</span>
+              <el-button type="primary" size="small" class="add-task-btn" @click="showAddTask = true">
                 <el-icon><Plus /></el-icon>
-                添加任务
+                <span>添加任务</span>
               </el-button>
             </div>
           </template>
@@ -44,16 +44,16 @@
 
           <el-empty v-else description="暂无任务，点击上方添加" />
         </el-card>
-      </el-col>
+      </section>
 
-      <!-- 右侧：番茄钟 -->
-      <el-col :span="16">
+      <!-- 番茄钟 -->
+      <section class="pomodoro-panel timer-panel">
         <el-card shadow="hover" class="timer-card">
           <div class="timer-header">
             <h3>番茄钟</h3>
             <div class="current-task" v-if="selectedTask">
               <el-icon><Timer /></el-icon>
-              <span>当前任务：{{ selectedTask.name }}</span>
+              <span class="current-task-text">当前任务：{{ selectedTask.name }}</span>
             </div>
             <div class="current-task" v-else>
               <span class="no-task">请先选择或创建一个任务</span>
@@ -99,11 +99,16 @@
             <span>倒计时结束后会自动进入休息时间</span>
           </div>
         </el-card>
-      </el-col>
-    </el-row>
+      </section>
+    </div>
 
     <!-- 添加任务对话框 -->
-    <el-dialog v-model="showAddTask" title="添加学习任务" width="500px">
+    <el-dialog
+      v-model="showAddTask"
+      title="添加学习任务"
+      width="500px"
+      class="pomodoro-dialog"
+    >
       <el-form :model="newTask" label-width="80px">
         <el-form-item label="任务名称">
           <el-input v-model="newTask.name" placeholder="请输入任务名称" />
@@ -142,6 +147,7 @@
       v-model="showResult"
       title="任务完成"
       width="400px"
+      class="pomodoro-dialog"
       :close-on-click-modal="false"
     >
       <div class="result-content">
@@ -510,20 +516,62 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .pomodoro-container {
-  padding: 20px;
+  padding: 0;
+}
+
+.pomodoro-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.65fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pomodoro-panel {
+  min-width: 0;
+}
+
+.task-list-card,
+.timer-card {
+  height: 100%;
 }
 
 .task-list-card {
+  :deep(.el-card__header) {
+    padding: 14px 16px;
+  }
+
+  :deep(.el-card__body) {
+    padding: 12px 16px 16px;
+  }
+
   .card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-main, #333);
+    white-space: nowrap;
+  }
+
+  .add-task-btn {
+    flex-shrink: 0;
+
+    span {
+      margin-left: 4px;
+    }
   }
 }
 
 .task-list {
-  max-height: 500px;
+  max-height: 420px;
   overflow-y: auto;
+  padding-right: 2px;
 }
 
 .task-card {
@@ -588,27 +636,48 @@ onUnmounted(() => {
 }
 
 .timer-card {
+  :deep(.el-card__body) {
+    padding: 20px 20px 24px;
+  }
+
   .timer-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 30px;
+    align-items: flex-start;
+    gap: 10px 16px;
+    margin-bottom: 24px;
 
     h3 {
       font-size: 20px;
-      color: #333;
+      color: var(--text-main, #333);
       margin: 0;
+      flex: 0 0 auto;
     }
 
     .current-task {
       display: flex;
-      align-items: center;
-      gap: 8px;
+      align-items: flex-start;
+      gap: 6px;
       color: #667eea;
       font-size: 14px;
+      flex: 1 1 200px;
+      min-width: 0;
+      justify-content: flex-end;
+      text-align: right;
+
+      .current-task-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        line-height: 1.4;
+      }
 
       .no-task {
         color: #999;
+        white-space: nowrap;
       }
     }
   }
@@ -616,11 +685,13 @@ onUnmounted(() => {
   .timer-display {
     display: flex;
     justify-content: center;
-    margin-bottom: 30px;
+    margin-bottom: 24px;
 
     .time-circle {
-      width: 220px;
-      height: 220px;
+      width: min(220px, 72vw);
+      height: min(220px, 72vw);
+      max-width: 220px;
+      max-height: 220px;
       border-radius: 50%;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       display: flex;
@@ -639,14 +710,15 @@ onUnmounted(() => {
       }
 
       .time-text {
-        font-size: 48px;
+        font-size: clamp(36px, 10vw, 48px);
         font-weight: bold;
         color: white;
         font-family: 'Roboto Mono', monospace;
+        line-height: 1;
       }
 
       .time-label {
-        font-size: 14px;
+        font-size: 13px;
         color: rgba(255, 255, 255, 0.9);
         margin-top: 8px;
       }
@@ -672,23 +744,124 @@ onUnmounted(() => {
   }
 
   .timer-controls {
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    margin-bottom: 20px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+    max-width: 360px;
+    margin-left: auto;
+    margin-right: auto;
+
+    .el-button {
+      width: 100%;
+      margin: 0;
+      padding-left: 8px;
+      padding-right: 8px;
+    }
   }
 
   .timer-tip {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     color: #999;
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+    padding: 0 8px;
 
     .el-icon {
       color: #667eea;
+      flex-shrink: 0;
+      margin-top: 2px;
     }
+  }
+}
+
+@media (max-width: 768px) {
+  .pomodoro-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .timer-panel {
+    order: 1;
+  }
+
+  .task-panel {
+    order: 2;
+  }
+
+  .task-list {
+    max-height: 280px;
+  }
+
+  .task-card {
+    padding: 10px 36px 10px 10px;
+  }
+
+  .task-meta {
+    padding-left: 30px;
+    flex-wrap: wrap;
+  }
+
+  .timer-card {
+    :deep(.el-card__body) {
+      padding: 16px 14px 18px;
+    }
+
+    .timer-header {
+      flex-direction: column;
+      align-items: stretch;
+      margin-bottom: 18px;
+
+      h3 {
+        font-size: 18px;
+      }
+
+      .current-task {
+        justify-content: flex-start;
+        text-align: left;
+        font-size: 13px;
+      }
+    }
+
+    .timer-display {
+      margin-bottom: 18px;
+
+      .time-circle {
+        width: min(200px, 78vw);
+        height: min(200px, 78vw);
+      }
+    }
+
+    .timer-controls {
+      max-width: none;
+      gap: 8px;
+
+      .el-button {
+        height: 40px;
+        font-size: 14px;
+      }
+    }
+  }
+
+  .task-list-card {
+    .card-header {
+      flex-direction: row;
+      align-items: center;
+    }
+
+    .add-task-btn {
+      margin-left: auto;
+    }
+  }
+}
+
+@media (max-width: 380px) {
+  .timer-card .timer-controls {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -718,6 +891,13 @@ onUnmounted(() => {
     font-size: 16px;
     color: #667eea;
     font-weight: 600;
+  }
+}
+
+:deep(.pomodoro-dialog) {
+  @media (max-width: 768px) {
+    width: min(92vw, 500px) !important;
+    margin-top: 8vh !important;
   }
 }
 </style>

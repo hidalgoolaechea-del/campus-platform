@@ -10,6 +10,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface PostMapper {
@@ -147,4 +148,22 @@ public interface PostMapper {
 
     @Delete("DELETE FROM post WHERE id = #{id}")
     void delete(Long id);
+
+    @Select("SELECT id FROM post WHERE user_id = #{userId}")
+    List<Long> findIdsByUserId(@Param("userId") Long userId);
+
+    @Delete("DELETE FROM post WHERE user_id = #{userId}")
+    int deleteByUserId(@Param("userId") Long userId);
+
+    @Select("SELECT pl.user_id AS userId, pl.post_id AS targetId, pl.create_time AS createTime, " +
+            "u.nickname, u.avatar AS userAvatar, p.title AS targetTitle " +
+            "FROM post_like pl JOIN post p ON pl.post_id = p.id " +
+            "JOIN sys_user u ON pl.user_id = u.id " +
+            "WHERE p.user_id = #{userId} AND pl.user_id != #{userId} " +
+            "ORDER BY pl.create_time DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Map<String, Object>> findLikesOnMyPosts(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM post_like pl JOIN post p ON pl.post_id = p.id " +
+            "WHERE p.user_id = #{userId} AND pl.user_id != #{userId}")
+    Integer countLikesOnMyPosts(@Param("userId") Long userId);
 }

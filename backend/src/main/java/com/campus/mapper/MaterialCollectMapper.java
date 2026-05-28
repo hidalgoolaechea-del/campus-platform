@@ -30,4 +30,7 @@ public interface MaterialCollectMapper {
 
     @Select("SELECT COUNT(DISTINCT user_id) FROM material_collect WHERE material_id = #{materialId} AND (type = #{type} OR type IS NULL OR type = '')")
     int countByMaterialId(@Param("materialId") Long materialId, @Param("type") String type);
+
+    @Delete("DELETE FROM material_collect WHERE user_id = #{userId}")
+    void deleteByUserId(@Param("userId") Long userId);
 }

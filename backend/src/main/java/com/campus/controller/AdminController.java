@@ -24,6 +24,15 @@ public class AdminController {
         }
         return adminService.getStatistics();
     }
+
+    @GetMapping("/dashboard-analytics")
+    public Result<?> getDashboardAnalytics(HttpServletRequest request) {
+        String role = (String) request.getAttribute("role");
+        if (!"admin".equals(role)) {
+            return Result.error(403, "无权访问");
+        }
+        return adminService.getDashboardAnalytics();
+    }
     
     @GetMapping("/users")
     public Result<?> getAllUsers(HttpServletRequest request) {
@@ -61,6 +70,16 @@ public class AdminController {
         }
         Integer isMuted = data.get("isMuted");
         return adminService.updateUserMuted(id, isMuted);
+    }
+
+    @PutMapping("/users/{id}/status")
+    public Result<?> updateUserStatus(@PathVariable Long id, @RequestBody Map<String, Integer> data, HttpServletRequest request) {
+        String role = (String) request.getAttribute("role");
+        if (!"admin".equals(role)) {
+            return Result.error(403, "无权访问");
+        }
+        Integer status = data.get("status");
+        return adminService.updateUserStatus(id, status);
     }
     
     @GetMapping("/posts")
@@ -168,7 +187,7 @@ public class AdminController {
         if (!"admin".equals(role)) {
             return Result.error(403, "无权访问");
         }
-        return adminService.batchUpdatePostImages(id, id, images);
+        return adminService.batchUpdatePostImages(id, images);
     }
 
     @PutMapping("/goods/{id}/images")
@@ -177,6 +196,42 @@ public class AdminController {
         if (!"admin".equals(role)) {
             return Result.error(403, "无权访问");
         }
-        return adminService.batchUpdateGoodsImages(id, id, images);
+        return adminService.batchUpdateGoodsImages(id, images);
+    }
+
+    @GetMapping("/activities")
+    public Result<?> getAdminActivityList(HttpServletRequest request) {
+        String role = (String) request.getAttribute("role");
+        if (!"admin".equals(role)) {
+            return Result.error(403, "无权访问");
+        }
+        return adminService.getAdminActivityList();
+    }
+
+    @DeleteMapping("/activities/{id}")
+    public Result<?> adminDeleteActivity(@PathVariable Long id, HttpServletRequest request) {
+        String role = (String) request.getAttribute("role");
+        if (!"admin".equals(role)) {
+            return Result.error(403, "无权访问");
+        }
+        return adminService.adminDeleteActivity(id);
+    }
+
+    @GetMapping("/activity-signups")
+    public Result<?> getAdminActivitySignups(HttpServletRequest request) {
+        String role = (String) request.getAttribute("role");
+        if (!"admin".equals(role)) {
+            return Result.error(403, "无权访问");
+        }
+        return adminService.getAdminActivitySignups();
+    }
+
+    @DeleteMapping("/activity-signups/{id}")
+    public Result<?> adminDeleteActivitySignup(@PathVariable Long id, HttpServletRequest request) {
+        String role = (String) request.getAttribute("role");
+        if (!"admin".equals(role)) {
+            return Result.error(403, "无权访问");
+        }
+        return adminService.adminDeleteActivitySignup(id);
     }
 }

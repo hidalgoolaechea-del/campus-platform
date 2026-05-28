@@ -2534,10 +2534,12 @@ export const getMyRank = async () => {
   if (!currentUser) {
     return { code: 401, message: '未登录' };
   }
-  
+
+  const latestRecords = JSON.parse(localStorage.getItem('mockRecords')) || mockRecords;
+
   const userStats = {};
-  
-  mockRecords.forEach(record => {
+
+  latestRecords.forEach(record => {
     if (!userStats[record.userId]) {
       userStats[record.userId] = {
         userId: record.userId,
@@ -2561,22 +2563,24 @@ export const getMyRank = async () => {
 };
 
 export const getAdminStudyStats = async () => {
-  const totalStudyTime = mockRecords.reduce((sum, record) => sum + record.duration, 0);
-  const totalUsers = new Set(mockRecords.map(record => record.userId)).size;
-  
+  const latestRecords = JSON.parse(localStorage.getItem('mockRecords')) || mockRecords;
+  const totalStudyTime = latestRecords.reduce((sum, record) => sum + record.duration, 0);
+  const totalUsers = new Set(latestRecords.map(record => record.userId)).size;
+
   return {
     code: 200,
     message: '获取成功',
     data: {
       totalStudyTime,
       totalUsers,
-      totalRecords: mockRecords.length
+      totalRecords: latestRecords.length
     }
   };
 };
 
 export const getAdminStudyRecords = async () => {
-  return { code: 200, message: '获取成功', data: mockRecords };
+  const latestRecords = JSON.parse(localStorage.getItem('mockRecords')) || mockRecords;
+  return { code: 200, message: '获取成功', data: latestRecords };
 };
 
 export const getAdminMaterialList = async () => {

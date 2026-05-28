@@ -33,6 +33,9 @@ public class GoodsController {
     @GetMapping("/my")
     public Result<?> myGoods(HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
+        if (userId == null) {
+            return Result.error(401, "未登录，请先登录");
+        }
         return goodsService.listByUser(userId);
     }
 
@@ -72,18 +75,27 @@ public class GoodsController {
     @PutMapping("/update")
     public Result<?> update(@RequestBody Goods goods, HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
+        if (userId == null) {
+            return Result.error(401, "未登录，请先登录");
+        }
         return goodsService.updateByUser(goods, userId);
     }
 
     @DeleteMapping("/{id}")
     public Result<?> delete(@PathVariable Long id, HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
+        if (userId == null) {
+            return Result.error(401, "未登录，请先登录");
+        }
         return goodsService.delete(id, userId);
     }
 
     @PostMapping("/collect/{id}")
     public Result<?> collect(@PathVariable Long id, HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
+        if (userId == null) {
+            return Result.error(401, "未登录，请先登录");
+        }
         return goodsService.collect(userId, id);
     }
 

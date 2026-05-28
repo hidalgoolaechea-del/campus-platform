@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface GoodsMapper {
@@ -67,4 +68,22 @@ public interface GoodsMapper {
     int updateImages(@Param("id") Long id, @Param("images") String images);
 
     void delete(Long id);
+
+    @Select("SELECT id FROM goods WHERE user_id = #{userId}")
+    List<Long> findIdsByUserId(@Param("userId") Long userId);
+
+    @Delete("DELETE FROM goods WHERE user_id = #{userId}")
+    int deleteByUserId(@Param("userId") Long userId);
+
+    @Select("SELECT gl.user_id AS userId, gl.goods_id AS targetId, gl.create_time AS createTime, " +
+            "u.nickname, u.avatar AS userAvatar, g.title AS targetTitle " +
+            "FROM goods_like gl JOIN goods g ON gl.goods_id = g.id " +
+            "JOIN sys_user u ON gl.user_id = u.id " +
+            "WHERE g.user_id = #{userId} AND gl.user_id != #{userId} " +
+            "ORDER BY gl.create_time DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Map<String, Object>> findLikesOnMyGoods(@Param("userId") Long userId, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM goods_like gl JOIN goods g ON gl.goods_id = g.id " +
+            "WHERE g.user_id = #{userId} AND gl.user_id != #{userId}")
+    Integer countLikesOnMyGoods(@Param("userId") Long userId);
 }

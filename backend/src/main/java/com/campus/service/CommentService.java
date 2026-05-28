@@ -2,9 +2,11 @@ package com.campus.service;
 
 import com.campus.entity.Comment;
 import com.campus.entity.Post;
+import com.campus.entity.User;
 import com.campus.mapper.CommentMapper;
 import com.campus.mapper.CommentLikeMapper;
 import com.campus.mapper.PostMapper;
+import com.campus.mapper.UserMapper;
 import com.campus.utils.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,10 +35,10 @@ public class CommentService {
     private PostMapper postMapper;
 
     @Autowired
-    private MessageService messageService;
+    private CommentLikeMapper commentLikeMapper;
 
     @Autowired
-    private CommentLikeMapper commentLikeMapper;
+    private UserMapper userMapper;
 
     private void ensureCommentLikeSchema() {
         commentLikeMapper.ensureTable();
@@ -63,6 +65,16 @@ public class CommentService {
         if (comment == null || comment.getUserId() == null) {
             return Result.error("请先登录");
         }
+        User commentUser = userMapper.findById(comment.getUserId());
+        if (commentUser == null) {
+            return Result.error("用户不存在");
+        }
+        if (commentUser.getStatus() != 1) {
+            return Result.error("账号已被禁用");
+        }
+        if (commentUser.getIsMuted() != null && commentUser.getIsMuted() == 1) {
+            return Result.error("账号已被禁言，无法评论");
+        }
         comment.setStatus(1);
         comment.setLikeCount(0);
         if (comment.getParentId() == null) {
@@ -72,12 +84,6 @@ public class CommentService {
 
         if ("post".equals(comment.getTargetType())) {
             postMapper.incrementCommentCount(comment.getTargetId());
-            Post post = postMapper.findById(comment.getTargetId());
-            if (post != null && post.getUserId() != null && !post.getUserId().equals(comment.getUserId())) {
-                String title = post.getTitle() == null ? "帖子" : post.getTitle();
-                String jumpTag = " [jump:post:" + comment.getTargetId() + ":" + comment.getId() + "]";
-                safeSendMessage(comment.getUserId(), post.getUserId(), "评论了你的帖子：《" + title + "》" + jumpTag);
-            }
         }
 
         return Result.success("评论成功", comment);
@@ -142,6 +148,16 @@ public class CommentService {
         if (comment == null || comment.getUserId() == null) {
             return Result.error("请先登录");
         }
+        User replyUser = userMapper.findById(comment.getUserId());
+        if (replyUser == null) {
+            return Result.error("用户不存在");
+        }
+        if (replyUser.getStatus() != 1) {
+            return Result.error("账号已被禁用");
+        }
+        if (replyUser.getIsMuted() != null && replyUser.getIsMuted() == 1) {
+            return Result.error("账号已被禁言，无法回复");
+        }
         if (comment.getParentId() == null || comment.getParentId() == 0) {
             return Result.error("回复的评论不存在");
         }
@@ -158,11 +174,6 @@ public class CommentService {
 
         if ("post".equals(comment.getTargetType())) {
             postMapper.incrementCommentCount(comment.getTargetId());
-        }
-
-        if (parentComment.getUserId() != null && !parentComment.getUserId().equals(comment.getUserId())) {
-            String jumpTag = " [jump:" + comment.getTargetType() + ":" + comment.getTargetId() + ":" + comment.getId() + "]";
-            safeSendMessage(comment.getUserId(), parentComment.getUserId(), "回复了你的评论：" + comment.getContent() + jumpTag);
         }
 
         return Result.success("回复成功");
@@ -201,14 +212,6 @@ public class CommentService {
         data.put("liked", liked);
         data.put("likeCount", likeCount);
         return Result.success(liked ? "点赞成功" : "取消点赞", data);
-    }
-
-    private void safeSendMessage(Long fromUserId, Long toUserId, String content) {
-        try {
-            messageService.sendMessage(fromUserId, toUserId, content);
-        } catch (Exception ex) {
-            log.warn("send comment notification failed, from={}, to={}", fromUserId, toUserId, ex);
-        }
     }
 
     public Integer countAll() {

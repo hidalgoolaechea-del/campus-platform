@@ -21,6 +21,14 @@ public class FileController {
     @Value("${app.public-base-url:}")
     private String publicBaseUrl;
 
+    private String absPath() {
+        File dir = new File(uploadPath);
+        if (!dir.isAbsolute()) {
+            dir = new File(System.getProperty("user.dir"), uploadPath);
+        }
+        return dir.getAbsolutePath();
+    }
+
     @PostMapping("/upload")
     public Result<?> uploadFile(@RequestParam("file") MultipartFile file, HttpServletRequest request) {
         if (file == null || file.isEmpty()) {
@@ -56,20 +64,21 @@ public class FileController {
             return Result.error(400, "文件大小不能超过 10MB");
         }
 
-        File uploadDir = new File(uploadPath);
+        String basePath = absPath();
+        File uploadDir = new File(basePath);
         if (!uploadDir.exists()) {
             uploadDir.mkdirs();
         }
 
         String datePath = new SimpleDateFormat("yyyy/MM/dd").format(new Date());
-        File dateDir = new File(uploadPath + File.separator + datePath);
+        File dateDir = new File(basePath + File.separator + datePath);
         if (!dateDir.exists()) {
             dateDir.mkdirs();
         }
 
         String newFilename = UUID.randomUUID().toString().replace("-", "") + suffix;
         String relativePath = datePath + File.separator + newFilename;
-        String fullPath = uploadPath + File.separator + relativePath;
+        String fullPath = basePath + File.separator + relativePath;
 
         try {
             file.transferTo(new File(fullPath));
@@ -129,15 +138,16 @@ public class FileController {
                 suffix = originalFilename.substring(dotIndex).toLowerCase();
             }
 
+            String basePath = absPath();
             String datePath = new SimpleDateFormat("yyyy/MM/dd").format(new Date());
-            File dateDir = new File(uploadPath + File.separator + datePath);
+            File dateDir = new File(basePath + File.separator + datePath);
             if (!dateDir.exists()) {
                 dateDir.mkdirs();
             }
 
             String newFilename = UUID.randomUUID().toString().replace("-", "") + suffix;
             String relativePath = datePath + File.separator + newFilename;
-            String fullPath = uploadPath + File.separator + relativePath;
+            String fullPath = basePath + File.separator + relativePath;
 
             file.transferTo(new File(fullPath));
 

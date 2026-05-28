@@ -142,12 +142,17 @@ const activeTab = ref('pomodoro')
       }
 
       :deep(.el-tabs__nav) {
-        min-width: 440px;
+        min-width: 100%;
+        width: 100%;
+        display: flex;
       }
 
       :deep(.el-tabs__item) {
-        padding: 0 8px;
+        flex: 1;
+        justify-content: center;
+        padding: 0 4px;
         font-size: 13px;
+        height: 40px;
       }
 
       :deep(.el-tabs__content) {

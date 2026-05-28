@@ -58,9 +58,65 @@
           </div>
         </el-card>
       </el-col>
+      <el-col :xs="12" :sm="6">
+        <el-card class="stat-card" shadow="hover">
+          <div class="stat-icon activity">
+            <el-icon :size="32"><Trophy /></el-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.activityCount || 0 }}</span>
+            <span class="stat-label">活动总数</span>
+          </div>
+        </el-card>
+      </el-col>
     </el-row>
 
-
+    <el-row :gutter="20" class="stats-row secondary-stats">
+      <el-col :xs="12" :sm="6">
+        <el-card class="stat-card" shadow="hover">
+          <div class="stat-icon signup">
+            <el-icon :size="32"><UserFilled /></el-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.activitySignupCount || 0 }}</span>
+            <span class="stat-label">活动总报名</span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :xs="12" :sm="6">
+        <el-card class="stat-card" shadow="hover">
+          <div class="stat-icon ongoing">
+            <el-icon :size="32"><Timer /></el-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.activityOngoingCount || 0 }}</span>
+            <span class="stat-label">进行中活动</span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :xs="12" :sm="6">
+        <el-card class="stat-card" shadow="hover">
+          <div class="stat-icon views">
+            <el-icon :size="32"><View /></el-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.activityTotalViews || 0 }}</span>
+            <span class="stat-label">活动总浏览</span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :xs="12" :sm="6">
+        <el-card class="stat-card" shadow="hover">
+          <div class="stat-icon avg">
+            <el-icon :size="32"><TrendCharts /></el-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.avgParticipants || 0 }}</span>
+            <span class="stat-label">平均报名人数</span>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
 
     <el-card class="manage-card" style="margin-top: 20px;">
       <el-tabs v-model="activeTab">
@@ -231,8 +287,130 @@
             </el-table-column>
           </el-table>
         </el-tab-pane>
+
+        <el-tab-pane label="活动管理" name="activities">
+          <div class="tab-search">
+            <el-input v-model="activitiesKeyword" placeholder="搜索活动标题/创建者" clearable />
+          </div>
+          <el-table :data="filteredAdminActivities" v-loading="loadingAdminActivities" stripe>
+            <el-table-column prop="id" label="ID" width="70" />
+            <el-table-column prop="title" label="活动标题" min-width="160" show-overflow-tooltip />
+            <el-table-column prop="nickname" label="创建者" width="100" />
+            <el-table-column prop="location" label="地点" width="120" show-overflow-tooltip />
+            <el-table-column prop="type" label="类型" width="80">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.type === 'club' ? 'warning' : 'primary'">
+                  {{ row.type === 'club' ? '社团' : '活动' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="category" label="分类" width="80" />
+            <el-table-column prop="currentParticipants" label="报名人数" width="90" />
+            <el-table-column prop="viewCount" label="浏览量" width="80" />
+            <el-table-column prop="status" label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 'upcoming' ? '' : row.status === 'ongoing' ? 'success' : 'info'">
+                  {{ row.status === 'upcoming' ? '即将开始' : row.status === 'ongoing' ? '进行中' : '已结束' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="createTime" label="创建时间" width="160">
+              <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="180">
+              <template #default="{ row }">
+                <el-button size="small" type="primary" link @click="viewActivitySignups(row)">查看报名</el-button>
+                <el-button size="small" type="danger" @click="deleteAdminActivity(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane name="signups">
+          <template #label>
+            <span class="tab-label-with-badge">
+              报名记录
+              <el-badge v-if="signupTabBadgeCount > 0" :value="signupTabBadgeCount" :max="99" type="primary" />
+            </span>
+          </template>
+          <div class="signup-toolbar">
+            <div class="signup-summary">
+              <span>共 <strong>{{ filteredActivitySignups.length }}</strong> 条</span>
+              <span v-if="incompleteSignupCount" class="incomplete-hint">（{{ incompleteSignupCount }} 条信息不完整）</span>
+            </div>
+            <div class="signup-filters">
+              <el-select
+                v-model="selectedSignupActivityId"
+                placeholder="按活动筛选"
+                clearable
+                filterable
+                style="width: 220px"
+              >
+                <el-option
+                  v-for="opt in signupActivityOptions"
+                  :key="opt.id"
+                  :label="opt.title"
+                  :value="opt.id"
+                />
+              </el-select>
+              <el-input
+                v-model="signupsKeyword"
+                placeholder="搜索姓名/班级/学号/活动"
+                clearable
+                style="width: 240px"
+              />
+              <el-button @click="fetchActivitySignups">刷新</el-button>
+              <el-button type="primary" plain @click="exportSignupsCsv">导出 CSV</el-button>
+            </div>
+          </div>
+          <el-table
+            :data="filteredActivitySignups"
+            v-loading="loadingActivitySignups"
+            stripe
+            highlight-current-row
+            @row-click="openSignupDetail"
+            class="signup-table"
+          >
+            <el-table-column prop="id" label="ID" width="70" />
+            <el-table-column prop="activityTitle" label="活动标题" min-width="150" show-overflow-tooltip />
+            <el-table-column prop="realName" label="报名姓名" width="100">
+              <template #default="{ row }">
+                <span :class="{ 'text-muted': !row.realName }">{{ row.realName || '未填写' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="className" label="班级" width="130" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.className || '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="studentId" label="学号" width="120">
+              <template #default="{ row }">{{ row.studentId || '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="nickname" label="系统账号" width="100">
+              <template #default="{ row }">{{ row.nickname || row.username || '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="createTime" label="报名时间" width="160">
+              <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="100" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" type="danger" link @click.stop="deleteActivitySignup(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty v-if="!loadingActivitySignups && filteredActivitySignups.length === 0" description="暂无报名记录" />
+        </el-tab-pane>
       </el-tabs>
     </el-card>
+
+    <el-dialog v-model="signupDetailVisible" title="报名详情" width="480px">
+      <div v-if="currentSignup" class="signup-detail">
+        <div class="detail-row"><span class="label">活动</span><span>{{ currentSignup.activityTitle || '-' }}</span></div>
+        <div class="detail-row"><span class="label">姓名</span><span>{{ currentSignup.realName || '未填写' }}</span></div>
+        <div class="detail-row"><span class="label">班级</span><span>{{ currentSignup.className || '-' }}</span></div>
+        <div class="detail-row"><span class="label">学号</span><span>{{ currentSignup.studentId || '-' }}</span></div>
+        <div class="detail-row"><span class="label">系统账号</span><span>{{ currentSignup.nickname || currentSignup.username || '-' }}</span></div>
+        <div class="detail-row"><span class="label">报名时间</span><span>{{ formatTime(currentSignup.createTime) }}</span></div>
+      </div>
+    </el-dialog>
 
     <!-- 编辑用户对话框 -->
     <el-dialog
@@ -273,14 +451,16 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import {
   getStatistics, getAdminUserList, updateUser, deleteUser,
   getAdminPostList, adminDeletePost,
   getAdminGoodsList, adminDeleteGoods,
   getAdminMaterialList, adminDeleteMaterial,
   getAdminCommentList, adminDeleteComment,
-  muteUser, unmuteUser
+  muteUser, unmuteUser,
+  getAdminActivityList, adminDeleteActivity,
+  getAdminActivitySignups, adminDeleteActivitySignup
 } from '@/api'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { resolveGoodsCondition } from '@/utils/resolveGoodsCondition'
@@ -292,20 +472,51 @@ const posts = ref([])
 const goodsList = ref([])
 const materials = ref([])
 const comments = ref([])
+const adminActivities = ref([])
+const activitySignups = ref([])
 const loadingUsers = ref(false)
 const loadingPosts = ref(false)
 const loadingGoods = ref(false)
 const loadingMaterials = ref(false)
 const loadingComments = ref(false)
+const loadingAdminActivities = ref(false)
+const loadingActivitySignups = ref(false)
 const usersKeyword = ref('')
 const postsKeyword = ref('')
 const goodsKeyword = ref('')
 const materialsKeyword = ref('')
 const commentsKeyword = ref('')
-
-const postFilterStatus = ref(null)
+const activitiesKeyword = ref('')
+const signupsKeyword = ref('')
+const selectedSignupActivityId = ref(null)
+const signupDetailVisible = ref(false)
+const currentSignup = ref(null)
 const goodsFilterStatus = ref(null)
 const materialFilterStatus = ref(null)
+const lastSeenSignupCount = ref(0)
+
+const signupSeenStorageKey = () => {
+  const uid = localStorage.getItem('userId')
+  return uid ? `admin_signup_last_seen_${uid}` : 'admin_signup_last_seen'
+}
+
+const loadLastSeenSignupCount = () => {
+  try {
+    const raw = localStorage.getItem(signupSeenStorageKey())
+    return raw != null ? Number(raw) || 0 : 0
+  } catch {
+    return 0
+  }
+}
+
+const markSignupsTabRead = () => {
+  lastSeenSignupCount.value = activitySignups.value.length
+  localStorage.setItem(signupSeenStorageKey(), String(lastSeenSignupCount.value))
+}
+
+const signupTabBadgeCount = computed(() =>
+  Math.max(0, activitySignups.value.length - lastSeenSignupCount.value)
+)
 
 const filteredUsers = computed(() => {
   const keyword = usersKeyword.value.trim().toLowerCase()
@@ -353,6 +564,48 @@ const filteredComments = computed(() => {
     String(item.content || '').toLowerCase().includes(keyword) ||
     String(item.nickname || '').toLowerCase().includes(keyword)
   )
+})
+
+const filteredAdminActivities = computed(() => {
+  const keyword = activitiesKeyword.value.trim().toLowerCase()
+  if (!keyword) return adminActivities.value
+  return adminActivities.value.filter(item =>
+    String(item.title || '').toLowerCase().includes(keyword) ||
+    String(item.nickname || '').toLowerCase().includes(keyword)
+  )
+})
+
+const filteredActivitySignups = computed(() => {
+  let list = activitySignups.value
+  if (selectedSignupActivityId.value) {
+    list = list.filter(item => item.activityId === selectedSignupActivityId.value)
+  }
+  const keyword = signupsKeyword.value.trim().toLowerCase()
+  if (!keyword) return list
+  return list.filter(item =>
+    String(item.activityTitle || '').toLowerCase().includes(keyword) ||
+    String(item.realName || '').toLowerCase().includes(keyword) ||
+    String(item.className || '').toLowerCase().includes(keyword) ||
+    String(item.studentId || '').toLowerCase().includes(keyword) ||
+    String(item.nickname || '').toLowerCase().includes(keyword) ||
+    String(item.username || '').toLowerCase().includes(keyword)
+  )
+})
+
+const signupActivityOptions = computed(() => {
+  const map = new Map()
+  activitySignups.value.forEach(item => {
+    if (item.activityId && item.activityTitle) {
+      map.set(item.activityId, item.activityTitle)
+    }
+  })
+  return Array.from(map.entries()).map(([id, title]) => ({ id, title }))
+})
+
+const incompleteSignupCount = computed(() => {
+  return activitySignups.value.filter(item =>
+    !item.realName || !item.className || !item.studentId
+  ).length
 })
 
 const userDialogVisible = ref(false)
@@ -651,13 +904,126 @@ const deleteComment = async (row) => {
   }
 }
 
+const fetchAdminActivities = async () => {
+  loadingAdminActivities.value = true
+  try {
+    const res = await getAdminActivityList()
+    if (res.code === 200) {
+      adminActivities.value = Array.isArray(res.data) ? res.data : []
+    }
+  } catch (e) {
+    console.error('获取活动失败', e)
+  } finally {
+    loadingAdminActivities.value = false
+  }
+}
+
+const fetchActivitySignups = async () => {
+  loadingActivitySignups.value = true
+  try {
+    const res = await getAdminActivitySignups()
+    if (res.code === 200) {
+      activitySignups.value = Array.isArray(res.data) ? res.data : []
+      if (activeTab.value === 'signups') {
+        markSignupsTabRead()
+      }
+    }
+  } catch (e) {
+    console.error('获取报名记录失败', e)
+  } finally {
+    loadingActivitySignups.value = false
+  }
+}
+
+const deleteAdminActivity = async (row) => {
+  try {
+    await ElMessageBox.confirm('确定要删除该活动吗？此操作不可恢复！', '提示', { type: 'warning' })
+    const res = await adminDeleteActivity(row.id)
+    if (res.code === 200) {
+      ElMessage.success('删除成功')
+      fetchAdminActivities()
+      fetchActivitySignups()
+      fetchStats()
+    }
+  } catch (e) {
+    if (e !== 'cancel') {
+      console.error('删除失败', e)
+    }
+  }
+}
+
+const deleteActivitySignup = async (row) => {
+  try {
+    await ElMessageBox.confirm('确定要删除该报名记录吗？', '提示', { type: 'warning' })
+    const res = await adminDeleteActivitySignup(row.id)
+    if (res.code === 200) {
+      ElMessage.success('删除成功')
+      fetchActivitySignups()
+      fetchAdminActivities()
+      fetchStats()
+    }
+  } catch (e) {
+    if (e !== 'cancel') {
+      console.error('删除失败', e)
+    }
+  }
+}
+
+const viewActivitySignups = (row) => {
+  selectedSignupActivityId.value = row.id
+  signupsKeyword.value = ''
+  activeTab.value = 'signups'
+}
+
+const openSignupDetail = (row) => {
+  currentSignup.value = row
+  signupDetailVisible.value = true
+}
+
+const exportSignupsCsv = () => {
+  const rows = filteredActivitySignups.value
+  if (!rows.length) {
+    ElMessage.warning('暂无数据可导出')
+    return
+  }
+  const header = ['ID', '活动标题', '姓名', '班级', '学号', '系统账号', '报名时间']
+  const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`
+  const lines = rows.map(row => [
+    row.id,
+    row.activityTitle,
+    row.realName,
+    row.className,
+    row.studentId,
+    row.nickname || row.username,
+    formatTime(row.createTime)
+  ].map(escape).join(','))
+  const csv = '\ufeff' + [header.map(escape).join(','), ...lines].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `活动报名记录_${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+  ElMessage.success('导出成功')
+}
+
+watch(activeTab, (tab) => {
+  if (tab === 'signups') {
+    markSignupsTabRead()
+  }
+})
+
 onMounted(() => {
+  lastSeenSignupCount.value = loadLastSeenSignupCount()
   fetchStats()
   fetchUsers()
   fetchPosts()
   fetchGoods()
   fetchMaterials()
   fetchComments()
+  fetchAdminActivities()
+  fetchActivitySignups()
 })
 </script>
 
@@ -715,6 +1081,31 @@ onMounted(() => {
           color: white;
         }
 
+        &.activity {
+          background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+          color: white;
+        }
+
+        &.signup {
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+        }
+
+        &.ongoing {
+          background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+          color: white;
+        }
+
+        &.views {
+          background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+          color: white;
+        }
+
+        &.avg {
+          background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+          color: white;
+        }
+
         &.pending {
           background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
           color: white;
@@ -751,6 +1142,78 @@ onMounted(() => {
       margin-bottom: 12px;
       max-width: 360px;
     }
+
+    .tab-label-with-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .signup-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+
+      .signup-summary {
+        font-size: 14px;
+        color: #666;
+
+        strong {
+          color: var(--el-color-primary);
+          font-size: 16px;
+        }
+
+        .incomplete-hint {
+          margin-left: 8px;
+          color: #e6a23c;
+          font-size: 13px;
+        }
+      }
+
+      .signup-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+    }
+
+    .signup-table {
+      :deep(.el-table__row) {
+        cursor: pointer;
+      }
+    }
+
+    .text-muted {
+      color: #c0c4cc;
+      font-style: italic;
+    }
+  }
+
+  .signup-detail {
+    .detail-row {
+      display: flex;
+      padding: 10px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 14px;
+
+      &:last-child {
+        border-bottom: none;
+      }
+
+      .label {
+        width: 80px;
+        flex-shrink: 0;
+        color: #999;
+      }
+    }
+  }
+
+  .secondary-stats {
+    margin-top: 20px;
   }
 }
 </style>

@@ -24,4 +24,7 @@ public interface UserCareerReportMapper {
 
     @Delete("DELETE FROM user_career_report WHERE id = #{id}")
     int deleteById(@Param("id") Long id);
+
+    @Delete("DELETE FROM user_career_report WHERE user_id = #{userId}")
+    int deleteByUserId(@Param("userId") Long userId);
 }

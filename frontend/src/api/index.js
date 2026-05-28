@@ -25,6 +25,10 @@ export const getFollowers = () => request.get('/api/follow/followers')
 export const getFollowStats = (userId) => request.get(`/api/follow/stats/${userId}`)
 export const checkFollowStatus = (userId) => request.get(`/api/follow/check/${userId}`)
 export const getFollowingIds = () => request.get('/api/follow/following/ids')
+export const getInteractionSummary = () => request.get('/api/interactions/summary')
+export const getInteractionLikes = (page = 1, pageSize = 20) => request.get('/api/interactions/likes', { params: { page, pageSize } })
+export const getInteractionReplies = (page = 1, pageSize = 20) => request.get('/api/interactions/replies', { params: { page, pageSize } })
+export const getInteractionFollowers = (page = 1, pageSize = 20) => request.get('/api/interactions/followers', { params: { page, pageSize } })
 export const sendMessage = (data) => request.post('/api/message/send', data)
 export const getConversations = () => request.get('/api/message/conversations')
 export const getChatHistory = (userId) => request.get(`/api/message/history/${userId}`)
@@ -137,6 +141,38 @@ export const adminDeleteMaterial = (id) => request.delete(`/api/admin/materials/
 export const getAdminCommentList = () => request.get('/api/admin/comments')
 export const adminDeleteComment = (id) => request.delete(`/api/admin/comments/${id}`)
 
+// 课表管理
+export const getScheduleCourses = (week) => request.get('/api/schedule', { params: { week } })
+export const getScheduleCourseDetail = (id) => request.get(`/api/schedule/${id}`)
+export const createScheduleCourse = (data) => request.post('/api/schedule', data)
+export const updateScheduleCourse = (id, data) => request.put(`/api/schedule/${id}`, data)
+export const deleteScheduleCourse = (id) => request.delete(`/api/schedule/${id}`)
+export const ocrSchedule = (file) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request.post('/api/schedule/ocr', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000
+  })
+}
+
+// 校园活动
+export const getActivityList = (params) => request.get('/api/activities', { params })
+export const getActivityDetail = (id) => request.get(`/api/activities/${id}`)
+export const createActivity = (data) => request.post('/api/activities', data)
+export const updateActivity = (id, data) => request.put(`/api/activities/${id}`, data)
+export const deleteActivity = (id) => request.delete(`/api/activities/${id}`)
+export const signupActivity = (id, data) => request.post(`/api/activities/${id}/signup`, data)
+export const cancelActivitySignup = (id) => request.post(`/api/activities/${id}/cancel`)
+export const getMyActivities = () => request.get('/api/activities/my')
+export const getSignedActivities = () => request.get('/api/activities/signed')
+
+// 管理员 - 活动管理
+export const getAdminActivityList = () => request.get('/api/admin/activities')
+export const adminDeleteActivity = (id) => request.delete(`/api/admin/activities/${id}`)
+export const getAdminActivitySignups = () => request.get('/api/admin/activity-signups')
+export const adminDeleteActivitySignup = (id) => request.delete(`/api/admin/activity-signups/${id}`)
+
 // AI 职业测评相关
 export const careerEvaluate = (data) => request.post('/api/ai/career-evaluate/public', data)
 export const getCareerReports = () => request.get('/api/ai/career-reports')
@@ -165,13 +201,13 @@ export const uploadResume = (file) => {
 
 export const analyzeResume = (data) => request.post('/api/ai/resume/analyze/public', data)
 
-export const analyzeResumeWithFile = (file, content) => {
+export const analyzeResumeWithFile = (file, targetPosition) => {
   const formData = new FormData()
   formData.append('file', file)
-  if (content) {
-    formData.append('content', content)
+  if (targetPosition) {
+    formData.append('targetPosition', targetPosition)
   }
-  return request.post('/api/resume/analyze-with-file', formData)
+  return request.post('/api/resume/analyze', formData)
 }
 
 // 生成完整面试评价

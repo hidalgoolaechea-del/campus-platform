@@ -112,6 +112,14 @@ public class MaterialServiceImpl implements MaterialService {
     @Value("${upload.path}")
     private String uploadPath;
 
+    private String absPath() {
+        java.io.File dir = new java.io.File(uploadPath);
+        if (!dir.isAbsolute()) {
+            dir = new java.io.File(System.getProperty("user.dir"), uploadPath);
+        }
+        return dir.getAbsolutePath();
+    }
+
     @Override
     public Result<?> uploadFile(MultipartFile file) {
         try {
@@ -173,15 +181,16 @@ public class MaterialServiceImpl implements MaterialService {
             String filename = System.currentTimeMillis() + "_" + originalFilename;
             
             // 构建文件保存路径
-            java.io.File dir = new java.io.File(uploadPath);
+            String basePath = absPath();
+            java.io.File dir = new java.io.File(basePath);
             System.out.println("Upload directory: " + dir.getAbsolutePath());
             if (!dir.exists()) {
                 boolean created = dir.mkdirs();
                 System.out.println("Directory created: " + created);
             }
-            
+
             // 保存文件
-            java.io.File dest = new java.io.File(uploadPath + "/" + filename);
+            java.io.File dest = new java.io.File(basePath + "/" + filename);
             System.out.println("File path: " + dest.getAbsolutePath());
             file.transferTo(dest);
             System.out.println("File transferred successfully");
@@ -361,7 +370,7 @@ public class MaterialServiceImpl implements MaterialService {
             String filename = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
             System.out.println("提取的文件名: " + filename);
             
-            String filePath = uploadPath + "/" + filename;
+            String filePath = absPath() + "/" + filename;
             System.out.println("文件完整路径: " + filePath);
             
             java.io.File file = new java.io.File(filePath);

@@ -81,7 +81,7 @@
                     </div>
                     <div class="career-result">
                       <h4>职业兴趣分析</h4>
-                      <div class="result-text" v-html="typingText.replace(/\n/g, '<br>')"></div>
+                      <div class="result-text" v-html="sanitizeAndFormat(typingText)"></div>
                       <div v-if="isTyping" class="typing-indicator">
                         <span class="dot"></span>
                         <span class="dot"></span>
@@ -162,7 +162,7 @@
                     </div>
                     <h4>简历亮点与问题诊断</h4>
                     <div class="resume-analysis">
-                      <div class="result-text" v-html="resumeTypingText.replace(/\n/g, '<br>')"></div>
+                      <div class="result-text" v-html="sanitizeAndFormat(resumeTypingText)"></div>
                       <div v-if="isResumingTyping" class="typing-indicator">
                         <span class="dot"></span>
                         <span class="dot"></span>
@@ -180,7 +180,7 @@
                     </div>
                     <h4>高分改写参考</h4>
                     <div class="rewrite-examples">
-                      <div class="result-text" v-html="formattedResumeRewrite"></div>
+                      <div class="result-text" v-html="sanitizeAndFormat(formattedResumeRewrite)"></div>
                     </div>
                     <el-button type="primary" @click="resetResumeOptimization" style="margin-top: 20px;">
                       <el-icon><Refresh /></el-icon>
@@ -292,10 +292,10 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter, useRoute } from 'vue-router'
-import { careerEvaluate, analyzeResume, uploadFile, analyzeCampusPersonality, analyzeStudyHabits } from '@/api/index.js'
+import { careerEvaluate, analyzeResume, analyzeResumeWithFile, analyzeCampusPersonality, analyzeStudyHabits } from '@/api/index.js'
 import {
   MagicStick, Document, ChatDotRound, UserFilled,
   Timer, Calendar, Upload, Check, Refresh, Loading, VideoPlay, CircleCheck, Warning
@@ -303,6 +303,26 @@ import {
 
 const router = useRouter()
 const route = useRoute()
+
+const sanitizeAndFormat = (text) => {
+  if (!text) return ''
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+    .replace(/\n/g, '<br>')
+}
+
+let typingTimerId = null
+let resumeTypingTimerId = null
+
+onUnmounted(() => {
+  if (typingTimerId) clearInterval(typingTimerId)
+  if (resumeTypingTimerId) clearInterval(resumeTypingTimerId)
+})
+
 const resolveTabFromRoute = () => (route.query.tab === 'campus' ? 'campus' : 'career')
 const activeTab = ref(resolveTabFromRoute())
 
@@ -383,14 +403,15 @@ const typeWriter = (text, callback) => {
   typingText.value = ''
   isTyping.value = true
   
-  const timer = setInterval(() => {
+  if (typingTimerId) clearInterval(typingTimerId)
+  typingTimerId = setInterval(() => {
     if (index < text.length) {
       typingText.value += text.charAt(index)
       index++
     } else {
-      clearInterval(timer)
+      clearInterval(typingTimerId)
+      typingTimerId = null
       isTyping.value = false
-      console.log('typeWriter完成')
       if (callback) callback()
     }
   }, 30)
@@ -510,12 +531,14 @@ const resumeTypeWriter = (text, callback) => {
   resumeTypingText.value = ''
   isResumingTyping.value = true
   
-  const timer = setInterval(() => {
+  if (resumeTypingTimerId) clearInterval(resumeTypingTimerId)
+  resumeTypingTimerId = setInterval(() => {
     if (index < text.length) {
       resumeTypingText.value += text.charAt(index)
       index++
     } else {
-      clearInterval(timer)
+      clearInterval(resumeTypingTimerId)
+      resumeTypingTimerId = null
       isResumingTyping.value = false
       if (callback) callback()
     }
@@ -527,89 +550,84 @@ const optimizeResume = async () => {
     ElMessage.warning('请上传简历或粘贴简历内容')
     return
   }
-  
+
   optimizingResume.value = true
   showResumeResult.value = true
   resumeTypingText.value = ''
   resumeError.value = ''
   isResumingTyping.value = true
   resumeScore.value = 0
-  
+
   try {
-    let contentToAnalyze = resumeContent.value.trim()
-    
+    let aiData = null
+
     if (resumeFileList.value.length > 0) {
       const file = resumeFileList.value[0].raw
-      try {
-        const uploadResponse = await uploadFile(file)
-        if (uploadResponse.code === 200) {
-          const fileUrl = uploadResponse.data || uploadResponse.url
-          contentToAnalyze = `简历文件: ${resumeFileList.value[0].name}\n文件地址: ${fileUrl}\n${resumeContent.value.trim()}`
-        } else {
-          contentToAnalyze = `简历文件: ${resumeFileList.value[0].name}\n${resumeContent.value.trim()}`
+      const response = await analyzeResumeWithFile(file)
+      if (response.code === 200) {
+        const payload = response.data
+        aiData = typeof payload.analysis === 'string' ? JSON.parse(payload.analysis) : payload.analysis
+        if (!resumeContent.value.trim() && payload.text) {
+          resumeContent.value = payload.text
         }
-      } catch (uploadError) {
-        console.error('文件上传失败:', uploadError)
-        contentToAnalyze = `简历文件: ${resumeFileList.value[0].name}\n${resumeContent.value.trim()}`
+      } else {
+        resumeError.value = response.message || '简历分析失败'
+        ElMessage.error(resumeError.value)
+        isResumingTyping.value = false
+        return
       }
-    }
-    
-    if (!contentToAnalyze) {
-      resumeError.value = '请提供简历内容或上传简历文件'
-      optimizingResume.value = false
-      isResumingTyping.value = false
-      return
-    }
-    
-    const response = await analyzeResume({ content: contentToAnalyze })
-    
-    if (response.code === 200) {
-      try {
-        const data = typeof response.data === 'string' ? JSON.parse(response.data) : response.data
-        resumeResult.value = data
-        
-        if (data.score) {
-          resumeScore.value = data.score
-          if (data.score >= 80) scoreColor.value = '#67C23A'
-          else if (data.score >= 60) scoreColor.value = '#E6A23C'
-          else scoreColor.value = '#F56C6C'
-        }
-        
-        let analysisText = data.analysis || 'AI已完成对您简历的分析，建议您突出个人核心优势和项目经验，量化工作成果，使用具体数据，优化简历格式，保持整洁美观，并根据目标岗位定制简历内容。'
-        fullResumeAnalysis.value = analysisText
-        
-        resumeSuggestions.value = data.suggestions && Array.isArray(data.suggestions) 
-          ? data.suggestions 
-          : [
-              '建议1：突出个人核心优势和项目经验',
-              '建议2：量化工作成果，使用具体数据',
-              '建议3：优化简历格式，保持整洁美观',
-              '建议4：根据目标岗位定制简历内容'
-            ]
-        
-        fullResumeRewrite.value = data.rewriteExample || '【改写前】\n负责项目开发\n\n【改写后】\n主导完成3个核心项目的开发与上线，提升系统性能30%，节约成本20%'
-        
-      } catch (e) {
-        console.error('解析简历分析结果失败:', e)
-        resumeScore.value = 70
-        scoreColor.value = '#E6A23C'
-        fullResumeAnalysis.value = '简历分析完成。建议您进一步突出个人核心优势和项目经验，量化工作成果，使用具体数据来展示您的能力。'
-        resumeSuggestions.value = [
-          '建议1：突出个人核心优势和项目经验',
-          '建议2：量化工作成果，使用具体数据',
-          '建议3：优化简历格式，保持整洁美观',
-          '建议4：根据目标岗位定制简历内容'
-        ]
-        fullResumeRewrite.value = '【改写前】\n负责项目开发\n\n【改写后】\n主导完成3个核心项目的开发与上线，提升系统性能30%，节约成本20%'
-      }
-      
-      resumeTypeWriter(fullResumeAnalysis.value)
-      ElMessage.success('简历优化完成')
     } else {
-      resumeError.value = response.message || '简历分析失败，请稍后重试'
-      ElMessage.error(resumeError.value)
-      isResumingTyping.value = false
+      const contentToAnalyze = resumeContent.value.trim()
+      const response = await analyzeResume({ content: contentToAnalyze })
+      if (response.code === 200) {
+        aiData = typeof response.data === 'string' ? JSON.parse(response.data) : response.data
+      } else {
+        resumeError.value = response.message || '简历分析失败，请稍后重试'
+        ElMessage.error(resumeError.value)
+        isResumingTyping.value = false
+        return
+      }
     }
+
+    try {
+      resumeResult.value = aiData
+
+      if (aiData.score) {
+        resumeScore.value = aiData.score
+        if (aiData.score >= 80) scoreColor.value = '#67C23A'
+        else if (aiData.score >= 60) scoreColor.value = '#E6A23C'
+        else scoreColor.value = '#F56C6C'
+      }
+
+      fullResumeAnalysis.value = aiData.analysis || 'AI已完成对您简历的分析，建议您突出个人核心优势和项目经验，量化工作成果，使用具体数据，优化简历格式，保持整洁美观，并根据目标岗位定制简历内容。'
+
+      resumeSuggestions.value = aiData.suggestions && Array.isArray(aiData.suggestions)
+        ? aiData.suggestions
+        : [
+            '建议1：突出个人核心优势和项目经验',
+            '建议2：量化工作成果，使用具体数据',
+            '建议3：优化简历格式，保持整洁美观',
+            '建议4：根据目标岗位定制简历内容'
+          ]
+
+      fullResumeRewrite.value = aiData.rewriteExample || '【改写前】\n负责项目开发\n\n【改写后】\n主导完成3个核心项目的开发与上线，提升系统性能30%，节约成本20%'
+
+    } catch (e) {
+      console.error('解析简历分析结果失败:', e)
+      resumeScore.value = 70
+      scoreColor.value = '#E6A23C'
+      fullResumeAnalysis.value = '简历分析完成。建议您进一步突出个人核心优势和项目经验，量化工作成果，使用具体数据来展示您的能力。'
+      resumeSuggestions.value = [
+        '建议1：突出个人核心优势和项目经验',
+        '建议2：量化工作成果，使用具体数据',
+        '建议3：优化简历格式，保持整洁美观',
+        '建议4：根据目标岗位定制简历内容'
+      ]
+      fullResumeRewrite.value = '【改写前】\n负责项目开发\n\n【改写后】\n主导完成3个核心项目的开发与上线，提升系统性能30%，节约成本20%'
+    }
+
+    resumeTypeWriter(fullResumeAnalysis.value)
+    ElMessage.success('简历优化完成')
   } catch (error) {
     console.error('简历优化失败:', error)
     resumeError.value = error.message || '系统错误，请稍后重试'

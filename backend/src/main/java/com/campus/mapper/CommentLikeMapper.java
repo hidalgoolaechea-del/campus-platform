@@ -33,4 +33,7 @@ public interface CommentLikeMapper {
 
     @Select("SELECT COUNT(DISTINCT user_id) FROM comment_like WHERE comment_id = #{commentId}")
     int countByCommentId(@Param("commentId") Long commentId);
+
+    @Delete("DELETE FROM comment_like WHERE user_id = #{userId}")
+    void deleteByUserId(@Param("userId") Long userId);
 }

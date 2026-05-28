@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import com.campus.util.SchedulePeriodUtil;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.*;
@@ -267,11 +268,16 @@ public class DouBaoAIService {
     }
 
     public String optimizeResume(String resumeContent) {
-        String systemPrompt = "你是一位专业的HR和简历优化专家，请对简历进行分析和优化。";
+        String systemPrompt = "你是一位严格的专业HR和简历优化专家，请对简历进行分析和优化。";
 
         String userPrompt = "请对以下简历进行分析和优化：\n\n";
         userPrompt += resumeContent != null ? resumeContent : "简历内容";
         userPrompt += "\n\n";
+
+        userPrompt += "【评分规则 - 必须严格遵守】\n";
+        userPrompt += "1. 如果用户提供的内容为空、无法识别、乱码，或者内容与求职简历完全无关（如风景照、宠物照、食物、聊天截图、表情包等），直接给0分，analysis写\"未检测到有效的简历内容，请上传真实的简历文件\"，suggestions为空数组，rewriteExample为空字符串\n";
+        userPrompt += "2. 如果内容包含部分个人信息但与标准简历相去甚远（如仅有姓名、仅有手机号等），给1-20分\n";
+        userPrompt += "3. 只有内容确实是一份简历时，才按照正常标准评分（20-100分）\n\n";
 
         userPrompt += "请严格按照以下JSON格式返回：\n";
         userPrompt += "{\n";
@@ -403,6 +409,295 @@ public class DouBaoAIService {
         System.out.println(fullUserPrompt);
 
         return callAI(systemPrompt.toString(), fullUserPrompt.toString());
+    }
+
+    public String callAIVision(String systemPrompt, String userText, String base64Image, String mimeType) {
+        return callAIVision(systemPrompt, userText, base64Image, mimeType, 4096, 0.7);
+    }
+
+    public String callAIVision(String systemPrompt, String userText, String base64Image, String mimeType, int maxTokens, double temperature) {
+        if (apiKey == null || apiKey.isEmpty()) {
+            throw new RuntimeException("豆包AI API Key未配置，请设置环境变量 DOUBAO_API_KEY");
+        }
+        System.out.println("=== 调用豆包AI多模态识别 ===");
+        System.out.println("=== 图片格式: " + mimeType + ", Base64长度: " + (base64Image != null ? base64Image.length() : 0));
+
+        try {
+            String apiUrl = "https://ark.cn-beijing.volces.com/api/v3/chat/completions";
+
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("model", modelId);
+            requestBody.put("temperature", temperature);
+            requestBody.put("max_tokens", maxTokens);
+
+            List<Map<String, Object>> messages = new ArrayList<>();
+
+            Map<String, Object> systemMessage = new HashMap<>();
+            systemMessage.put("role", "system");
+            systemMessage.put("content", systemPrompt);
+            messages.add(systemMessage);
+
+            Map<String, Object> userMessage = new HashMap<>();
+            userMessage.put("role", "user");
+
+            List<Map<String, Object>> contentParts = new ArrayList<>();
+            Map<String, Object> textPart = new HashMap<>();
+            textPart.put("type", "text");
+            textPart.put("text", userText);
+            contentParts.add(textPart);
+
+            Map<String, Object> imagePart = new HashMap<>();
+            imagePart.put("type", "image_url");
+            Map<String, Object> imageUrlObj = new HashMap<>();
+            String dataUrl = "data:" + mimeType + ";base64," + base64Image;
+            imageUrlObj.put("url", dataUrl);
+            imagePart.put("image_url", imageUrlObj);
+            contentParts.add(imagePart);
+
+            userMessage.put("content", contentParts);
+            messages.add(userMessage);
+
+            requestBody.put("messages", messages);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(apiKey);
+
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+
+            System.out.println("=== 正在发送多模态请求到豆包API... ===");
+            ResponseEntity<String> response = restTemplate.exchange(
+                apiUrl,
+                HttpMethod.POST,
+                entity,
+                String.class
+            );
+
+            JsonNode rootNode = objectMapper.readTree(response.getBody());
+            JsonNode choicesNode = rootNode.get("choices");
+            if (choicesNode != null && choicesNode.isArray() && choicesNode.size() > 0) {
+                JsonNode messageNode = choicesNode.get(0).get("message");
+                if (messageNode != null) {
+                    String content = messageNode.get("content").asText();
+                    System.out.println("=== 多模态识别成功，内容长度: " + content.length());
+                    return content;
+                }
+            }
+            throw new RuntimeException("多模态识别响应格式异常");
+        } catch (Exception e) {
+            System.out.println("=== 多模态识别失败 ===");
+            e.printStackTrace();
+            throw new RuntimeException("图片文字识别失败: " + e.getMessage());
+        }
+    }
+
+    public String extractTextFromImage(String base64Image, String mimeType) {
+        String systemPrompt = "你是一个专业的OCR文字识别助手。你的任务是从图片中精准提取所有文字内容，保持原文格式和排版。请直接输出提取的文字，不要添加任何解释或说明。";
+        String userText = "请提取这张简历图片中的所有文字内容，保持原文格式和排版结构。只输出来自图片的原始文本内容。";
+        return callAIVision(systemPrompt, userText, base64Image, mimeType);
+    }
+
+    public String extractScheduleTextFromImage(String base64Image, String mimeType) {
+        String systemPrompt = "你是一个专业的课表OCR识别助手。请从课表图片中精准提取所有文字，包括课程名、教师、教室、星期、节次/时间、周次等信息，尽量保持表格的行列结构。";
+        String userText = "请提取这张课表图片中的所有文字内容，按表格行列顺序输出，保留星期、时间段、课程名、教师、教室、周次等字段。只输出原始文本，不要解释。";
+        return callAIVision(systemPrompt, userText, base64Image, mimeType);
+    }
+
+    public String parseScheduleFromImageDirect(String base64Image, String mimeType) {
+        String systemPrompt = "你是课表识别助手。识别课程名、教师、教室、星期、节次即可，时间由系统按节次映射。";
+        String userText = buildScheduleParsePrompt("识别这张课表图片中的所有课程");
+        return callAIVision(systemPrompt, userText, base64Image, mimeType, 2048, 0.2);
+    }
+
+    public String parseScheduleFromText(String ocrText) {
+        if (ocrText == null || ocrText.trim().isEmpty()) {
+            throw new RuntimeException("未能从图片中识别出文字，请上传更清晰的课表图片");
+        }
+        String systemPrompt = "你是一个专业的课表数据解析助手。请从OCR识别出的文本中提取课程信息，严格输出JSON。";
+        String userText = buildScheduleParsePrompt("以下是从课表图片OCR识别出的文本，请从中提取所有课程信息") +
+            "\n\nOCR识别文本：\n" + ocrText;
+        return callAIStrict(systemPrompt, userText);
+    }
+
+    public List<Map<String, Object>> parseScheduleCourses(String aiResponse) {
+        if (aiResponse == null || aiResponse.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        try {
+            String jsonStr = aiResponse.replaceAll("```json\\s*", "").replaceAll("```\\s*", "").trim();
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\{[\\s\\S]*\\}").matcher(jsonStr);
+            if (matcher.find()) {
+                jsonStr = matcher.group();
+            } else {
+                java.util.regex.Matcher arrayMatcher = java.util.regex.Pattern.compile("\\[[\\s\\S]*\\]").matcher(jsonStr);
+                if (arrayMatcher.find()) {
+                    jsonStr = "{\"courses\":" + arrayMatcher.group() + "}";
+                }
+            }
+            JsonNode root = objectMapper.readTree(jsonStr);
+            JsonNode coursesNode = root.isArray() ? root : root.get("courses");
+            if (coursesNode == null || !coursesNode.isArray() || coursesNode.size() == 0) {
+                return Collections.emptyList();
+            }
+            List<Map<String, Object>> courses = new ArrayList<>();
+            for (JsonNode courseNode : coursesNode) {
+                Map<String, Object> course = normalizeScheduleCourse(courseNode);
+                Object courseName = course.get("courseName");
+                if (courseName == null || courseName.toString().trim().isEmpty()) {
+                    continue;
+                }
+                courses.add(course);
+            }
+            for (Map<String, Object> course : courses) {
+                SchedulePeriodUtil.applyPeriodTimes(course);
+            }
+            return courses;
+        } catch (Exception e) {
+            System.out.println("=== 课表JSON解析失败: " + e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    private Map<String, Object> normalizeScheduleCourse(JsonNode courseNode) {
+        Map<String, Object> raw = objectMapper.convertValue(courseNode, Map.class);
+        Map<String, Object> course = new HashMap<>();
+        course.put("courseName", firstNonEmpty(
+            raw.get("courseName"), raw.get("course_name"), raw.get("课程名"), raw.get("课程名称"), raw.get("name")));
+        course.put("teacher", firstNonEmpty(
+            raw.get("teacher"), raw.get("教师"), raw.get("任课教师"), raw.get("老师")));
+        course.put("classroom", firstNonEmpty(
+            raw.get("classroom"), raw.get("教室"), raw.get("上课地点"), raw.get("地点"), raw.get("room")));
+        course.put("dayOfWeek", normalizeDayOfWeek(firstNonEmpty(
+            raw.get("dayOfWeek"), raw.get("day_of_week"), raw.get("星期"), raw.get("weekday"), raw.get("weekDay"))));
+        course.put("startTime", firstNonEmpty(
+            raw.get("startTime"), raw.get("start_time"), raw.get("开始时间"), raw.get("上课时间")));
+        course.put("endTime", firstNonEmpty(
+            raw.get("endTime"), raw.get("end_time"), raw.get("结束时间"), raw.get("下课时间")));
+        course.put("startPeriod", firstNonEmpty(
+            raw.get("startPeriod"), raw.get("start_period"), raw.get("节次"), raw.get("开始节次")));
+        course.put("endPeriod", firstNonEmpty(
+            raw.get("endPeriod"), raw.get("end_period"), raw.get("结束节次")));
+        course.put("startWeek", firstNonEmpty(
+            raw.get("startWeek"), raw.get("start_week"), raw.get("起始周"), raw.get("开始周")));
+        course.put("endWeek", firstNonEmpty(
+            raw.get("endWeek"), raw.get("end_week"), raw.get("结束周"), raw.get("终止周")));
+        course.put("weekPattern", normalizeWeekPattern(firstNonEmpty(
+            raw.get("weekPattern"), raw.get("week_pattern"), raw.get("周次类型"), raw.get("单双周"))));
+        course.put("remarks", firstNonEmpty(raw.get("remarks"), raw.get("备注"), raw.get("remark")));
+        return course;
+    }
+
+    private Object normalizeDayOfWeek(Object value) {
+        if (value == null) {
+            return 1;
+        }
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        String text = value.toString().trim();
+        if (text.matches("\\d+")) {
+            return Integer.parseInt(text);
+        }
+        if (text.contains("一") || text.equalsIgnoreCase("mon")) return 1;
+        if (text.contains("二") || text.equalsIgnoreCase("tue")) return 2;
+        if (text.contains("三") || text.equalsIgnoreCase("wed")) return 3;
+        if (text.contains("四") || text.equalsIgnoreCase("thu")) return 4;
+        if (text.contains("五") || text.equalsIgnoreCase("fri")) return 5;
+        if (text.contains("六") || text.equalsIgnoreCase("sat")) return 6;
+        if (text.contains("日") || text.contains("天") || text.equalsIgnoreCase("sun")) return 7;
+        return 1;
+    }
+
+    private Object normalizeWeekPattern(Object value) {
+        if (value == null) {
+            return "all";
+        }
+        String text = value.toString().trim().toLowerCase();
+        if (text.contains("单")) return "odd";
+        if (text.contains("双")) return "even";
+        if ("odd".equals(text) || "even".equals(text) || "all".equals(text)) {
+            return text;
+        }
+        return "all";
+    }
+
+    private Object firstNonEmpty(Object... values) {
+        for (Object value : values) {
+            if (value != null && !value.toString().trim().isEmpty()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String buildScheduleParsePrompt(String intro) {
+        return intro + "，严格按JSON格式输出：\n" +
+            "{\"courses\":[{\"courseName\":\"课程名\",\"teacher\":\"教师\",\"classroom\":\"教室\",\"dayOfWeek\":1,\"startPeriod\":1,\"endPeriod\":2,\"startWeek\":1,\"endWeek\":16,\"weekPattern\":\"all\",\"remarks\":\"\"}]}\n" +
+            "节次对照(period): " + SchedulePeriodUtil.buildPeriodPrompt() + "\n" +
+            "规则：\n" +
+            "1. dayOfWeek: 周一=1 ... 周日=7\n" +
+            "2. 优先输出 startPeriod/endPeriod，不要自己推算 startTime/endTime\n" +
+            "3. 连上多节课时 endPeriod 填最后一节，单节课 startPeriod=endPeriod\n" +
+            "4. weekPattern 只能是 all、odd、even\n" +
+            "5. 只输出纯JSON，不要 markdown 或解释";
+    }
+
+    public String callAIStrict(String systemPrompt, String userPrompt) {
+        ensureApiKeyConfigured();
+        System.out.println("=== 调用豆包AI结构化解析 ===");
+        try {
+            String apiUrl = "https://ark.cn-beijing.volces.com/api/v3/chat/completions";
+
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("model", modelId);
+
+            List<Map<String, String>> messages = new ArrayList<>();
+            Map<String, String> systemMessage = new HashMap<>();
+            systemMessage.put("role", "system");
+            systemMessage.put("content", systemPrompt);
+
+            Map<String, String> userMessage = new HashMap<>();
+            userMessage.put("role", "user");
+            userMessage.put("content", userPrompt);
+
+            messages.add(systemMessage);
+            messages.add(userMessage);
+            requestBody.put("messages", messages);
+            requestBody.put("temperature", 0.2);
+            requestBody.put("max_tokens", 4096);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(apiKey);
+
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+            ResponseEntity<String> response = restTemplate.exchange(
+                apiUrl,
+                HttpMethod.POST,
+                entity,
+                String.class
+            );
+
+            JsonNode rootNode = objectMapper.readTree(response.getBody());
+            JsonNode choicesNode = rootNode.get("choices");
+            if (choicesNode != null && choicesNode.isArray() && choicesNode.size() > 0) {
+                JsonNode messageNode = choicesNode.get(0).get("message");
+                if (messageNode != null) {
+                    return messageNode.get("content").asText();
+                }
+            }
+            throw new RuntimeException("AI响应格式异常");
+        } catch (Exception e) {
+            System.out.println("=== 课表结构化解析失败 ===");
+            e.printStackTrace();
+            throw new RuntimeException("课表解析失败: " + e.getMessage(), e);
+        }
+    }
+
+    private void ensureApiKeyConfigured() {
+        if (apiKey == null || apiKey.isEmpty()) {
+            throw new RuntimeException("豆包AI API Key未配置，请设置环境变量 DOUBAO_API_KEY");
+        }
     }
 
     private String generateFallbackResponse() {

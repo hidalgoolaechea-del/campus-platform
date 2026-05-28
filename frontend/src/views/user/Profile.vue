@@ -753,6 +753,7 @@ const handleUnfollow = async (rawId) => {
     return
   }
   try {
+    await ElMessageBox.confirm('确定取消关注该用户吗？', '提示', { type: 'warning', confirmButtonText: '确定', cancelButtonText: '取消' })
     const res = await unfollowUser(targetId)
     if (res.code === 200) {
       ElMessage.success(res.message || '取消关注成功')
@@ -768,6 +769,7 @@ const handleUnfollow = async (rawId) => {
       ElMessage.error(res.message || '取消关注失败')
     }
   } catch (e) {
+    if (e === 'cancel' || e === 'close') return
     console.error('取消关注失败', e)
     ElMessage.error('取消关注失败，请稍后重试')
   }

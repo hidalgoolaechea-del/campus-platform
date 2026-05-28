@@ -36,4 +36,7 @@ public interface StudyTaskMapper {
 
     @Delete("DELETE FROM study_task WHERE id = #{id} AND user_id = #{userId}")
     int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Delete("DELETE FROM study_task WHERE user_id = #{userId}")
+    int deleteByUserId(@Param("userId") Long userId);
 }

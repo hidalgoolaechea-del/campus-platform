@@ -31,7 +31,7 @@ public class WebConfig implements WebMvcConfigurer {
         // 注册JWT拦截器，拦截所有请求
         registry.addInterceptor(jwtInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/user/login", "/user/register", "/user/check-username", "/h2-console/**", "/api/file/upload", "/api/file/uploads", "/uploads/**", "/api/ai/career-evaluate/public", "/api/ai/resume/analyze/public");
+                .excludePathPatterns("/user/login", "/user/register", "/user/check-username", "/h2-console/**", "/api/file/upload", "/api/file/uploads", "/uploads/**", "/api/ai/career-evaluate/public", "/api/ai/resume/analyze/public", "/api/resume/**");
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.campus.mapper.UserMapper;
 import com.campus.utils.JwtUtil;
 import com.campus.utils.Result;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -17,6 +18,8 @@ public class UserService {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public Result<?> register(User user) {
         if (user.getPhone() == null || user.getPhone().trim().isEmpty()) {
@@ -39,6 +42,7 @@ public class UserService {
         user.setRole("user");
         user.setStatus(1);
         user.setCreateTime(LocalDateTime.now());
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
         userMapper.insert(user);
         return Result.success("注册成功");
     }
@@ -55,15 +59,13 @@ public class UserService {
         if (user == null) {
             return Result.error("用户不存在");
         }
-        if (!password.equals(user.getPassword())) {
+        if (!verifyPassword(password, user.getPassword())) {
             return Result.error("密码错误");
         }
         if (user.getStatus() != 1) {
             return Result.error("账号已被禁用");
         }
-        if (user == null) {
-            return Result.error("用户不存在");
-        }
+        upgradePasswordIfNeeded(user, password);
         syncUsernameWithPhone(user);
         user.setPassword(null);
         return Result.success(user);
@@ -101,11 +103,10 @@ public class UserService {
         if (user == null) {
             return Result.error("用户不存在");
         }
-        if (!oldPassword.equals(user.getPassword())) {
+        if (!verifyPassword(oldPassword, user.getPassword())) {
             return Result.error("原密码错误");
         }
-        user.setPassword(newPassword);
-        userMapper.update(user);
+        userMapper.updatePassword(userId, passwordEncoder.encode(newPassword));
         return Result.success("密码修改成功");
     }
 
@@ -125,6 +126,19 @@ public class UserService {
         syncUsernameWithPhone(user);
         user.setPassword(null);
         return Result.success(user);
+    }
+
+    private boolean verifyPassword(String rawPassword, String storedPassword) {
+        if (storedPassword != null && storedPassword.startsWith("$2")) {
+            return passwordEncoder.matches(rawPassword, storedPassword);
+        }
+        return rawPassword.equals(storedPassword);
+    }
+
+    private void upgradePasswordIfNeeded(User user, String rawPassword) {
+        if (user.getPassword() == null || !user.getPassword().startsWith("$2")) {
+            userMapper.updatePassword(user.getId(), passwordEncoder.encode(rawPassword));
+        }
     }
 
     private void syncUsernameWithPhone(User user) {

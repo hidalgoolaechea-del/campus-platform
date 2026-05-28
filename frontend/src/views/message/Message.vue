@@ -22,7 +22,46 @@
       </template>
 
       <div class="message-layout">
-        <aside class="conversation-panel" :class="{ hiddenMobile: isMobile && activeConversationId }">
+        <aside class="conversation-panel" :class="{ hiddenMobile: isMobile && (activeConversationId || activeInteraction) }">
+          <!-- 互动消息 -->
+          <div class="interaction-section">
+            <div class="section-title interaction-title">互动消息</div>
+            <div
+              class="interaction-item"
+              :class="{ active: activeInteraction === 'likes' }"
+              @click="openInteraction('likes')"
+            >
+              <div class="interaction-item-left">
+                <span class="interaction-icon">👍</span>
+                <span>收到的赞</span>
+              </div>
+              <el-badge v-if="interactionSummary.likeCount > 0" :value="interactionSummary.likeCount" :max="99" />
+            </div>
+            <div
+              class="interaction-item"
+              :class="{ active: activeInteraction === 'replies' }"
+              @click="openInteraction('replies')"
+            >
+              <div class="interaction-item-left">
+                <span class="interaction-icon">💬</span>
+                <span>评论和回复</span>
+              </div>
+              <el-badge v-if="interactionSummary.replyCount > 0" :value="interactionSummary.replyCount" :max="99" />
+            </div>
+            <div
+              class="interaction-item"
+              :class="{ active: activeInteraction === 'followers' }"
+              @click="openInteraction('followers')"
+            >
+              <div class="interaction-item-left">
+                <span class="interaction-icon">👥</span>
+                <span>新关注</span>
+              </div>
+              <el-badge v-if="interactionSummary.followerCount > 0" :value="interactionSummary.followerCount" :max="99" />
+            </div>
+          </div>
+
+          <div class="section-title chat-section-title">私信</div>
           <div v-if="filteredConversations.length === 0" class="pretty-empty">
             <el-empty description="暂无消息" :image-size="120" />
             <p class="empty-tip">还没有私信，快去帖子评论区、个人主页发起聊天吧~</p>
@@ -66,13 +105,38 @@
           </div>
         </aside>
 
-        <section class="chat-panel" :class="{ hiddenMobile: isMobile && !activeConversationId }">
-          <div v-if="!activeConversationId" class="pretty-empty">
-            <el-empty description="请选择一个会话开始聊天" :image-size="120" />
-            <p class="empty-tip">从左侧会话列表进入聊天，或在用户主页点击私信发起新会话</p>
-          </div>
+        <section class="chat-panel" :class="{ hiddenMobile: isMobile && !activeConversationId && !activeInteraction }">
+          <!-- 互动详情 -->
+          <template v-if="activeInteraction">
+            <div class="chat-header">
+              <el-button v-if="isMobile" text @click="activeInteraction = null">返回</el-button>
+              <el-button text @click="backToInteractionMenu">← 返回</el-button>
+              <span class="peer-name">{{ interactionTitle }}</span>
+            </div>
+            <div class="chat-messages" v-loading="interactionLoading">
+              <div v-if="interactionList.length === 0" class="pretty-empty">
+                <el-empty :description="'暂无' + interactionTitle" :image-size="100" />
+              </div>
+              <div v-for="item in interactionList" :key="item.id || item.userId" class="list-item interaction-detail-item" @click="jumpToTarget(item)">
+                <el-avatar :size="44" :src="normalizeAvatar(item.userAvatar || item.avatar)" class="item-avatar" @click.stop="goToInteractionUser(item.userId)" />
+                <div class="item-info">
+                  <div class="item-top">
+                    <span class="item-nickname" @click.stop="goToInteractionUser(item.userId)">{{ item.nickname || '用户' }}</span>
+                    <span class="item-action">{{ interactionActionText(item) }}</span>
+                  </div>
+                  <p class="item-target-title" v-if="item.targetTitle">《{{ item.targetTitle }}》</p>
+                  <p class="item-content" v-if="item.content">{{ item.content }}</p>
+                  <span class="item-time">{{ formatLineTime(item.createTime) }}</span>
+                </div>
+              </div>
+              <div v-if="interactionList.length < interactionTotal" class="load-more-wrap">
+                <el-button size="small" text @click="loadMoreInteraction">加载更多</el-button>
+              </div>
+            </div>
+          </template>
 
-          <template v-else>
+          <!-- 聊天面板 -->
+          <template v-else-if="activeConversationId">
             <div class="chat-header">
               <el-button v-if="isMobile" text @click="backToConversations">返回</el-button>
               <el-avatar
@@ -193,6 +257,12 @@
               </div>
             </div>
           </template>
+
+          <!-- 空状态 -->
+          <div v-else class="pretty-empty">
+            <el-empty description="选择一个会话开始聊天" :image-size="120" />
+            <p class="empty-tip">从左侧会话列表进入聊天，或在用户主页点击私信发起新会话</p>
+          </div>
         </section>
       </div>
     </el-card>
@@ -208,6 +278,10 @@ import {
   deleteConversation,
   getChatHistory,
   getConversations,
+  getInteractionSummary,
+  getInteractionLikes,
+  getInteractionReplies,
+  getInteractionFollowers,
   getUserDetail,
   markAsRead,
   sendMessage as sendMessageApi,
@@ -237,6 +311,19 @@ const emojiPanelVisible = ref(false)
 const hiddenMessageIds = ref(new Set())
 let longPressTimer = null
 let pollingTimer = null
+let interactionPollingTimer = null
+
+// ===== 互动消息 =====
+const activeInteraction = ref(null)
+const interactionSummary = ref({ likeCount: 0, replyCount: 0, followerCount: 0 })
+const lastSeenCounts = ref({ likeCount: 0, replyCount: 0, followerCount: 0 })
+const lastApiInteractionCounts = ref({ likeCount: 0, replyCount: 0, followerCount: 0 })
+const interactionList = ref([])
+const interactionLoading = ref(false)
+const interactionPage = ref(1)
+const interactionTotal = ref(0)
+const interactionTitleMap = { likes: '赞和收藏', replies: '评论和回复', followers: '新关注' }
+const interactionTitle = computed(() => interactionTitleMap[activeInteraction.value] || '')
 
 const emojiGroups = [
   { key: 'smile', title: '笑脸表情', items: ['😀', '😄', '😁', '😆', '😊', '🙂', '😉', '🥰', '😋', '🤗'] },
@@ -248,6 +335,67 @@ const emojiGroups = [
 const myUserId = () => {
   const id = localStorage.getItem('userId')
   return id != null && id !== '' ? Number(id) : null
+}
+
+const interactionSeenStorageKey = () => {
+  const uid = myUserId()
+  return uid ? `interaction_last_seen_${uid}` : null
+}
+
+const loadLastSeenCounts = () => {
+  const key = interactionSeenStorageKey()
+  if (!key) return { likeCount: 0, replyCount: 0, followerCount: 0 }
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return { likeCount: 0, replyCount: 0, followerCount: 0 }
+    const parsed = JSON.parse(raw)
+    return {
+      likeCount: Number(parsed.likeCount) || 0,
+      replyCount: Number(parsed.replyCount) || 0,
+      followerCount: Number(parsed.followerCount) || 0
+    }
+  } catch {
+    return { likeCount: 0, replyCount: 0, followerCount: 0 }
+  }
+}
+
+const saveLastSeenCounts = () => {
+  const key = interactionSeenStorageKey()
+  if (!key) return
+  localStorage.setItem(key, JSON.stringify({
+    likeCount: Number(lastSeenCounts.value.likeCount) || 0,
+    replyCount: Number(lastSeenCounts.value.replyCount) || 0,
+    followerCount: Number(lastSeenCounts.value.followerCount) || 0
+  }))
+}
+
+const applyInteractionUnreadFromApi = (api) => {
+  if (!api) return
+  lastApiInteractionCounts.value = {
+    likeCount: Number(api.likeCount) || 0,
+    replyCount: Number(api.replyCount) || 0,
+    followerCount: Number(api.followerCount) || 0
+  }
+  interactionSummary.value = {
+    likeCount: Math.max(0, lastApiInteractionCounts.value.likeCount - (lastSeenCounts.value.likeCount || 0)),
+    replyCount: Math.max(0, lastApiInteractionCounts.value.replyCount - (lastSeenCounts.value.replyCount || 0)),
+    followerCount: Math.max(0, lastApiInteractionCounts.value.followerCount - (lastSeenCounts.value.followerCount || 0))
+  }
+}
+
+const markInteractionTypeRead = (type, api) => {
+  const counts = api || lastApiInteractionCounts.value
+  if (type === 'likes') {
+    lastSeenCounts.value.likeCount = Number(counts.likeCount) || 0
+    interactionSummary.value.likeCount = 0
+  } else if (type === 'replies') {
+    lastSeenCounts.value.replyCount = Number(counts.replyCount) || 0
+    interactionSummary.value.replyCount = 0
+  } else if (type === 'followers') {
+    lastSeenCounts.value.followerCount = Number(counts.followerCount) || 0
+    interactionSummary.value.followerCount = 0
+  }
+  saveLastSeenCounts()
 }
 
 const avatarOrFallback = (raw) => normalizeAvatar(raw || '')
@@ -415,6 +563,117 @@ const fetchConversations = async () => {
   } catch (e) {
     console.error('获取会话失败', e)
   }
+}
+
+const fetchInteractionSummary = async () => {
+  try {
+    const res = await getInteractionSummary()
+    if (res.code === 200 && res.data) {
+      applyInteractionUnreadFromApi(res.data)
+    }
+  } catch (e) {
+    console.error('获取互动摘要失败', e)
+  }
+}
+
+const openInteraction = async (type) => {
+  // 点击即标记该类型已读，并持久化，避免刷新或轮询后红点再次出现
+  markInteractionTypeRead(type, lastApiInteractionCounts.value)
+  try {
+    const res = await getInteractionSummary()
+    if (res.code === 200 && res.data) {
+      applyInteractionUnreadFromApi(res.data)
+      markInteractionTypeRead(type, res.data)
+    }
+  } catch (e) {
+    /* 已用本地缓存计数清除红点 */
+  }
+  activeInteraction.value = type
+  interactionPage.value = 1
+  interactionList.value = []
+  await fetchInteractionList(type)
+}
+
+const fetchInteractionList = async (type) => {
+  interactionLoading.value = true
+  try {
+    let res
+    const page = interactionPage.value
+    if (type === 'likes') {
+      res = await getInteractionLikes(page, 20)
+    } else if (type === 'replies') {
+      res = await getInteractionReplies(page, 20)
+    } else if (type === 'followers') {
+      res = await getInteractionFollowers(page, 20)
+    }
+    if (res && res.code === 200 && res.data) {
+      interactionList.value = res.data.list || []
+      interactionTotal.value = res.data.total || 0
+    }
+  } catch (e) {
+    console.error('获取互动列表失败', e)
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+const loadMoreInteraction = () => {
+  interactionPage.value++
+  interactionLoading.value = true
+  const type = activeInteraction.value
+  const doFetch = async () => {
+    try {
+      let res
+      if (type === 'likes') res = await getInteractionLikes(interactionPage.value, 20)
+      else if (type === 'replies') res = await getInteractionReplies(interactionPage.value, 20)
+      else if (type === 'followers') res = await getInteractionFollowers(interactionPage.value, 20)
+      if (res && res.code === 200 && res.data) {
+        interactionList.value = [...interactionList.value, ...(res.data.list || [])]
+        interactionTotal.value = res.data.total || 0
+      }
+    } catch (e) {
+      console.error('加载更多互动失败', e)
+    } finally {
+      interactionLoading.value = false
+    }
+  }
+  doFetch()
+}
+
+const backToInteractionMenu = () => {
+  activeInteraction.value = null
+  interactionList.value = []
+}
+
+const jumpToTarget = (item) => {
+  const targetType = item.interactionType || ''
+  const targetId = item.targetId
+  if (targetType === 'follow') {
+    goToInteractionUser(item.userId)
+    return
+  }
+  if (!targetId) return
+  if (targetType.includes('post') || item.targetType === 'post') {
+    router.push(`/post/detail/${targetId}`)
+  } else if (targetType.includes('goods') || item.targetType === 'goods') {
+    router.push(`/goods/detail/${targetId}`)
+  } else if (targetType.includes('material') || item.targetType === 'material') {
+    router.push(`/material/detail/${targetId}`)
+  }
+}
+
+const goToInteractionUser = (userId) => {
+  if (!userId) return
+  router.push(`/user/${userId}`)
+}
+
+const interactionActionText = (item) => {
+  if (!item) return ''
+  const type = item.interactionType || ''
+  if (type.includes('like')) return '赞了你的内容'
+  if (type.includes('comment')) return '评论了你'
+  if (type === 'follow') return '关注了你'
+  return ''
 }
 
 const loadPeerInfo = async (peerId) => {
@@ -707,6 +966,11 @@ const startPolling = () => {
       syncUnreadBadge()
     }
   }, 3000)
+
+  if (interactionPollingTimer) clearInterval(interactionPollingTimer)
+  interactionPollingTimer = setInterval(async () => {
+    await fetchInteractionSummary()
+  }, 10000)
 }
 
 watch(
@@ -715,6 +979,7 @@ watch(
     const peerId = id ? Number(id) : null
     activeConversationId.value = peerId
     if (peerId) {
+      activeInteraction.value = null
       await fetchConversations()
       await loadPeerInfo(peerId)
       await fetchHistory(peerId)
@@ -727,7 +992,9 @@ watch(
 onMounted(async () => {
   window.addEventListener('resize', handleResize)
   document.addEventListener('click', handleDocumentClick, true)
+  lastSeenCounts.value = loadLastSeenCounts()
   await fetchConversations()
+  await fetchInteractionSummary()
   if (activeConversationId.value) {
     await loadPeerInfo(activeConversationId.value)
     await fetchHistory(activeConversationId.value)
@@ -739,6 +1006,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
   document.removeEventListener('click', handleDocumentClick, true)
   if (pollingTimer) clearInterval(pollingTimer)
+  if (interactionPollingTimer) clearInterval(interactionPollingTimer)
   if (longPressTimer) clearTimeout(longPressTimer)
 })
 
@@ -1061,6 +1329,120 @@ const handleDocumentClick = (event) => {
     margin-top: 6px;
     color: #909399;
     font-size: 13px;
+  }
+}
+
+// 互动消息
+.interaction-section {
+  padding: 8px 0;
+  border-bottom: 1px solid #f3f4f6;
+  margin-bottom: 4px;
+}
+
+.section-title {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #909399;
+  letter-spacing: 0.5px;
+}
+
+.interaction-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  border-radius: 8px;
+  margin: 2px 6px;
+
+  &:hover {
+    background: #f8faff;
+  }
+
+  &.active {
+    background: #eef3ff;
+  }
+
+  .interaction-item-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: #303133;
+  }
+
+  .interaction-icon {
+    font-size: 18px;
+  }
+}
+
+.interaction-detail-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-bottom: 1px solid #f3f4f6;
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:hover {
+    background: #f8faff;
+  }
+
+  .item-avatar {
+    flex-shrink: 0;
+  }
+
+  .item-info {
+    flex: 1;
+    min-width: 0;
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+
+      .item-nickname {
+        font-weight: 600;
+        color: #303133;
+        cursor: pointer;
+
+        &:hover {
+          color: #409eff;
+        }
+      }
+
+      .item-action {
+        font-size: 13px;
+        color: #909399;
+      }
+    }
+
+    .item-target-title {
+      font-size: 13px;
+      color: #409eff;
+      margin-bottom: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .item-content {
+      font-size: 13px;
+      color: #606266;
+      margin-bottom: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .item-time {
+      font-size: 12px;
+      color: #909399;
+    }
   }
 }
 

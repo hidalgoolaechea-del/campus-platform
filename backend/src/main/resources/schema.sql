@@ -2,6 +2,9 @@
 -- 校园智友-智慧校园综合服务平台
 
 -- 清理旧表
+DROP TABLE IF EXISTS activity_signup;
+DROP TABLE IF EXISTS campus_activity;
+DROP TABLE IF EXISTS schedule_course;
 DROP TABLE IF EXISTS message;
 DROP TABLE IF EXISTS follow;
 DROP TABLE IF EXISTS study_task;
@@ -240,5 +243,58 @@ CREATE TABLE IF NOT EXISTS message (
     content TEXT NOT NULL,
     type VARCHAR(20) DEFAULT 'normal',
     is_read BOOLEAN DEFAULT FALSE,
+    create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 课表表
+CREATE TABLE IF NOT EXISTS schedule_course (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    course_name VARCHAR(100) NOT NULL,
+    teacher VARCHAR(50),
+    classroom VARCHAR(100),
+    day_of_week INT NOT NULL,
+    start_time VARCHAR(5) NOT NULL,
+    end_time VARCHAR(5) NOT NULL,
+    start_week INT DEFAULT 1,
+    end_week INT DEFAULT 20,
+    week_pattern VARCHAR(10) DEFAULT 'all',
+    color VARCHAR(20),
+    remarks VARCHAR(255),
+    create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 校园活动表
+CREATE TABLE IF NOT EXISTS campus_activity (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    description TEXT,
+    cover_image VARCHAR(255),
+    location VARCHAR(200),
+    start_time TIMESTAMP,
+    end_time TIMESTAMP,
+    signup_deadline TIMESTAMP,
+    max_participants INT DEFAULT 0,
+    current_participants INT DEFAULT 0,
+    type VARCHAR(20) DEFAULT 'activity',
+    category VARCHAR(20) DEFAULT 'other',
+    contact VARCHAR(100),
+    status VARCHAR(10) DEFAULT 'upcoming',
+    view_count INT DEFAULT 0,
+    create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 活动报名表
+CREATE TABLE IF NOT EXISTS activity_signup (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    activity_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    real_name VARCHAR(50),
+    class_name VARCHAR(50),
+    student_id VARCHAR(30),
+    status VARCHAR(10) DEFAULT 'joined',
     create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
