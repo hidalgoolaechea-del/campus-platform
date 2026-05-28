@@ -192,6 +192,52 @@ button,
   border-color: rgba(108, 130, 216, 0.36);
 }
 
+/* 输入框 + 搜索按钮：去掉 append 区域白底，圆角与按钮对齐 */
+.el-input-group {
+  align-items: stretch;
+
+  &.el-input-group--append > .el-input__wrapper {
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+  }
+
+  &.el-input-group--prepend > .el-input__wrapper {
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+  }
+
+  .el-input-group__append,
+  .el-input-group__prepend {
+    background-color: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+
+  &.el-input-group--append .el-input-group__append {
+    border-radius: 0 12px 12px 0;
+  }
+
+  &.el-input-group--append .el-input-group__append .el-button {
+    border-radius: 0 12px 12px 0 !important;
+    margin: 0;
+    min-height: 100%;
+    border: none;
+  }
+
+  &.el-input-group--prepend .el-input-group__prepend {
+    border-radius: 12px 0 0 12px;
+  }
+
+  &.el-input-group--prepend .el-input-group__prepend .el-button {
+    border-radius: 12px 0 0 12px !important;
+    margin: 0;
+    min-height: 100%;
+    border: none;
+  }
+}
+
 .el-card {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-soft);
